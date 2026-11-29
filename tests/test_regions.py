@@ -66,6 +66,16 @@ class RegionTests(unittest.TestCase):
         self.assertLessEqual(len(detail["low"]), 12000)
         self.assertGreater(detail["high"].max(), 0.49)
 
+    def test_stereo_detail_preserves_separate_channel_envelopes(self):
+        stereo = self.base / "stereo.wav"
+        left = 0.4 * np.sin(2 * np.pi * 220 * np.arange(self.rate * 2) / self.rate)
+        sf.write(stereo, np.column_stack([left, left * 0.25]), self.rate)
+
+        detail = waveform_window(stereo, 0.5, 0.1, self.rate, channels=2)
+
+        self.assertEqual(detail["low"].shape[0], 2)
+        self.assertGreater(detail["high"][0].max(), detail["high"][1].max() * 3)
+
 
 if __name__ == "__main__":
     unittest.main()

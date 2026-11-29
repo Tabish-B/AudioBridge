@@ -981,11 +981,15 @@ class AudioBridgeGUI(QMainWindow):
             self.editor.plot.offset,
             self.editor.plot.preview["rate"],
         )
+        low = self.editor.plot.preview["low"]
+        channels = low.shape[0] if low.ndim == 2 else 1
         request = (path, start, span)
         if request == self.detail_request:
             return
         self.detail_request = request
-        self._submit("detail", request, lambda: waveform_window(path, start, span, rate))
+        self._submit(
+            "detail", request, lambda: waveform_window(path, start, span, rate, channels=channels)
+        )
 
     def _drag_selection(self, start, end):
         if self.region_player.active:

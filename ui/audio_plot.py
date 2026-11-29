@@ -96,12 +96,14 @@ class AudioPlot(QWidget):
                 low, high = low[None, :], high[None, :]
             wave_start, wave_duration = 0, duration
             if (
-                channel_count == 1
-                and self.detail
+                self.detail
                 and self.detail["start"] <= start + 0.0001
                 and self.detail["start"] + self.detail["seconds"] >= start + span - 0.001
             ):
-                low, high = self.detail["low"][None, :], self.detail["high"][None, :]
+                detail_low, detail_high = self.detail["low"], self.detail["high"]
+                if detail_low.ndim == 1:
+                    detail_low, detail_high = detail_low[None, :], detail_high[None, :]
+                low, high = detail_low, detail_high
                 wave_start, wave_duration = self.detail["start"], self.detail["seconds"]
             bin_count = low.shape[-1]
             first = max(0, int((start - wave_start) / wave_duration * bin_count))
