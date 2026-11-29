@@ -51,6 +51,28 @@ class AudioChecksTests(unittest.TestCase):
         self.assertAlmostEqual(diagnostics["correlation"], -1, places=3)
         self.assertTrue(diagnostics["mono_cancellation_risk"])
 
+    def test_stereo_spectral_channel_selection_changes_features(self):
+        path = self.base / "different_channels.wav"
+        rate = 8000
+        time = np.arange(rate) / rate
+        sf.write(
+            path,
+            np.column_stack(
+                [0.4 * np.sin(2 * np.pi * 400 * time), 0.2 * np.sin(2 * np.pi * 1200 * time)]
+            ),
+            rate,
+        )
+
+        left = build_preview(path, spectral_channel="Left")
+        right = build_preview(path, spectral_channel="Right")
+
+        self.assertEqual(left["spectral_channel"], "Left")
+        self.assertEqual(right["spectral_channel"], "Right")
+        left_peak = left["feature_axis"][np.argmax(left["features"][:, 10])]
+        right_peak = right["feature_axis"][np.argmax(right["features"][:, 10])]
+        self.assertAlmostEqual(left_peak, 400, delta=20)
+        self.assertAlmostEqual(right_peak, 1200, delta=20)
+
     def test_empty_and_nonfinite_audio(self):
         for name, data in [("empty", np.array([])), ("invalid", np.array([float("nan")]))]:
             path = self.base / (name + ".wav")

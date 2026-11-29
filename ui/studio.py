@@ -1,6 +1,7 @@
 """The conversion workspace, with background checks and a built-in player."""
 
 import csv
+import json
 import os
 import sys
 from collections import OrderedDict
@@ -10,6 +11,7 @@ from pathlib import Path
 if sys.platform == "darwin":
     os.environ.setdefault("QT_MEDIA_BACKEND", "darwin")
 
+import numpy as np
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -73,6 +75,8 @@ class AudioBridgeGUI(QMainWindow):
         self.output_dir = Path.home() / "Downloads" / "AudioBridge"
         self.cache = OrderedDict()
         self.spectral_settings = SpectralSettings()
+        self.spectral_channel = "Mix"
+        self.spectrogram_window = None
         self.preview_request = None
         self.detail_request = None
         self.detail_timer = QTimer(self)
@@ -349,6 +353,9 @@ class AudioBridgeGUI(QMainWindow):
         panel = self.editor
         panel.open_editor_requested.connect(lambda: self._set_page(2))
         panel.spectral_export_requested.connect(self._export_spectral_image)
+        panel.spectral_data_export_requested.connect(self._export_spectral_data)
+        panel.spectrogram_focus_requested.connect(self._open_spectrogram_focus)
+        panel.spectral_channel_changed.connect(self._change_spectral_channel)
         panel.zoom_requested.connect(self._zoom_by)
         panel.play_requested.connect(self._toggle_play)
         panel.restart_requested.connect(lambda: self._seek(0))
@@ -647,6 +654,8 @@ class AudioBridgeGUI(QMainWindow):
 
     def _reset_selection(self):
         self.pending_source_seek = None
+        if self.spectrogram_window is not None:
+            self.spectrogram_window.close()
         self.region_player.stop()
         self.player.stop()
         self.player.setSource(QUrl())
@@ -667,6 +676,10 @@ class AudioBridgeGUI(QMainWindow):
         self.editor.play_button.setEnabled(False)
         self.editor.export_spectral.setEnabled(False)
         self.editor.export_spectral.setVisible(False)
+        self.editor.export_features.setEnabled(False)
+        self.editor.export_features.setVisible(False)
+        self.editor.focus_spectrogram.setVisible(False)
+        self.editor.spectral_channel.hide()
         self.editor.seek_slider.setEnabled(False)
 
     def _clear_files(self):
@@ -721,7 +734,11 @@ class AudioBridgeGUI(QMainWindow):
         self.player.setSource(QUrl.fromLocalFile(str(path)))
         self.editor.plot.position = 0
         cached = self.cache.get(path)
-        if cached and cached.get("spectral_settings") == self.spectral_settings:
+        if (
+            cached
+            and cached.get("spectral_settings") == self.spectral_settings
+            and cached.get("spectral_channel") == self.spectral_channel
+        ):
             self.cache.move_to_end(path)
             self._show_preview(cached)
         else:
@@ -732,7 +749,7 @@ class AudioBridgeGUI(QMainWindow):
         if path is None:
             return
         settings = self.spectral_settings
-        request = (path, settings)
+        request = (path, settings, self.spectral_channel)
         self.preview_request = request
         if request in self.pending:
             return
@@ -741,7 +758,8 @@ class AudioBridgeGUI(QMainWindow):
         self.editor.plot.message = "Preparing recording…"
         self.editor.plot.update()
         self._set_status("Preparing analysis…")
-        self._submit("preview", request, lambda: build_preview(path, settings))
+        channel = self.spectral_channel
+        self._submit("preview", request, lambda: build_preview(path, settings, channel))
 
     def _submit(self, kind, path, operation, pool=None):
         if self._closing:
@@ -840,12 +858,31 @@ class AudioBridgeGUI(QMainWindow):
 
     def _show_preview(self, result):
         self.editor.plot.set_preview(result)
+        self.spectral_channel = result["spectral_channel"]
+        channel_combo = self.editor.spectral_channel
+        channel_combo.blockSignals(True)
+        channel_combo.setCurrentText(self.spectral_channel)
+        channel_combo.setVisible(
+            result["channel_diagnostics"]["count"] == 2 and self.editor.plot.view != "Waveform"
+        )
+        channel_combo.blockSignals(False)
+        if (
+            self.spectrogram_window is not None
+            and self.spectrogram_window.plot.view == result["spectral_settings"].mode
+        ):
+            self.spectrogram_window.plot.set_preview(result)
+            self.spectrogram_window.title.setText(
+                f"{result['spectral_channel']} · {result['spectral_settings'].mode}"
+            )
         info = result["metadata"]
         self.editor.file_properties.setText(
             f"Source: {info['sample_rate']:,} Hz · {info['channels']} ch · {info['codec']}"
         )
         self.editor.export_spectral.setEnabled(self.editor.plot.view != "Waveform")
         self.editor.export_spectral.setVisible(self.editor.plot.view != "Waveform")
+        self.editor.export_features.setEnabled(self.editor.plot.view != "Waveform")
+        self.editor.export_features.setVisible(self.editor.plot.view != "Waveform")
+        self.editor.focus_spectrogram.setVisible(self.editor.plot.view != "Waveform")
         self.editor.plot.spectral_loading = False
         self.editor.region_controls.set_duration(result["seconds"])
         self._set_status("Recording ready")
@@ -906,11 +943,100 @@ class AudioBridgeGUI(QMainWindow):
         self.editor.export_spectral.setEnabled(
             view != "Waveform" and self.editor.plot.preview is not None
         )
+        self.editor.export_features.setVisible(view != "Waveform")
+        self.editor.export_features.setEnabled(
+            view != "Waveform" and self.editor.plot.preview is not None
+        )
+        self.editor.focus_spectrogram.setVisible(view != "Waveform")
+        preview = self.editor.plot.preview
+        self.editor.spectral_channel.setVisible(
+            view != "Waveform"
+            and preview is not None
+            and preview["channel_diagnostics"]["count"] == 2
+        )
         if view != "Waveform":
             self.editor.spectral_controls.set_mode(view)
             if self.spectral_settings.mode != view:
                 self._apply_spectral()
         self.editor.plot.update()
+
+    def _change_spectral_channel(self, channel):
+        self.spectral_channel = channel
+        if self.selected_file is not None:
+            self._request_preview()
+
+    def _open_spectrogram_focus(self):
+        preview = self.editor.plot.preview
+        view = self.editor.plot.view
+        if preview is None or view == "Waveform" or preview["spectral_settings"].mode != view:
+            self._set_status("Choose a ready spectral view before opening focus mode.")
+            return
+        from .spectrogram_window import SpectrogramWindow
+
+        if self.spectrogram_window is None:
+            self.spectrogram_window = SpectrogramWindow(preview, view, self)
+            self.spectrogram_window.destroyed.connect(
+                lambda: setattr(self, "spectrogram_window", None)
+            )
+        else:
+            self.spectrogram_window.plot.view = view
+            self.spectrogram_window.plot.set_preview(preview)
+            self.spectrogram_window.title.setText(f"{preview['spectral_channel']} · {view}")
+        self.spectrogram_window.set_position(self.editor.plot.position)
+        self.spectrogram_window.show()
+        self.spectrogram_window.raise_()
+        self.spectrogram_window.activateWindow()
+
+    def _export_spectral_data(self):
+        preview = self.editor.plot.preview
+        view = self.editor.plot.view
+        if preview is None or view == "Waveform" or preview["spectral_settings"].mode != view:
+            self._set_status("Choose a ready spectral view before exporting numeric features.")
+            return
+        source = self.selected_file.stem if self.selected_file else "features"
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export numerical features",
+            str(self.output_dir / f"{source}_{view.lower().replace(' ', '_')}.npz"),
+            "NumPy archive (*.npz)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if destination.suffix.lower() != ".npz":
+            destination = destination.with_suffix(".npz")
+        settings = preview["spectral_settings"]
+        metadata = {
+            "source_file": self.selected_file.name if self.selected_file else "",
+            "view": view,
+            "spectral_channel": preview["spectral_channel"],
+            "sample_rate_hz": preview["rate"],
+            "duration_seconds": preview["seconds"],
+            "time_bin_method": "peak per time bin" if view != "MFCC" else "mean per time bin",
+            "feature_units": "dBFS/Hz"
+            if view == "Spectrogram"
+            else "dB (Mel-weighted power)"
+            if view == "Mel spectrogram"
+            else "dB (MFCC coefficients)",
+            "settings": settings.__dict__,
+        }
+        times = (
+            (np.arange(preview["features"].shape[1]) + 0.5)
+            * preview["seconds"]
+            / preview["features"].shape[1]
+        )
+        try:
+            with destination.open("wb") as output:
+                np.savez_compressed(
+                    output,
+                    features=preview["features"],
+                    time_seconds=times,
+                    feature_axis=preview["feature_axis"],
+                    metadata_json=json.dumps(metadata),
+                )
+            self._set_status(f"Numeric {view.lower()} features saved · {destination.name}")
+        except OSError as exc:
+            self._set_status(f"Could not save feature archive · {exc}")
 
     def _apply_spectral(self):
         mode = self.editor.view.currentText()
@@ -1209,6 +1335,8 @@ class AudioBridgeGUI(QMainWindow):
             self.editor.seek_slider.setValue(round(position))
         self.editor.time_label.setText(f"{clock(position)} / {clock(self.player.duration())}")
         self.editor.plot.position = position
+        if self.spectrogram_window is not None:
+            self.spectrogram_window.set_position(position)
         if (
             self.editor.plot.preview
             and self.editor.follow.isChecked()

@@ -36,7 +36,11 @@ Lossless exports preserve the selected sample boundaries before any requested re
 
 ## Spectral views
 
-Choose **Spectrogram**, **Mel spectrogram**, or **MFCC**. Open **Spectral settings**, then **Apply analysis settings**. **Export view PNG** saves the full-recording image with time and frequency/coefficient axes; the PNG metadata includes source name, duration, and analysis settings. The PNG contains the rendered color image, not a numeric feature matrix.
+Choose **Spectrogram**, **Mel spectrogram**, or **MFCC**. Open **Spectral settings**, then **Apply analysis settings**. **Focus view** opens a resizable window with its own time zoom and horizontal scroll; its playback cursor and click-to-seek action stay linked to the main editor. Hover over the image to read time, frequency or coefficient, feature value, and analyzed channel.
+
+For stereo audio, choose **Mix**, **Left**, or **Right** as the spectral input. The waveform remains a separate left/right display. The spectral views default to a mono mix, which can cancel out-of-phase channels; choose a channel to inspect it independently.
+
+**Export view PNG** saves the full-recording image with time and frequency/coefficient axes. **Export features** saves an NPZ archive containing the feature matrix, time-bin centers, frequency/coefficient axis, and JSON analysis settings. Spectrogram and Mel values are stored in dB; MFCC values are stored as coefficients. The PNG remains a rendered image, not a numeric feature matrix.
 
 Stereo waveform previews show left and right channels in separate aligned lanes with per-channel peak and RMS levels. The spectral views use a mono mix. A low left/right correlation raises a polarity and mono-compatibility review cue; it does not alter the recording.
 

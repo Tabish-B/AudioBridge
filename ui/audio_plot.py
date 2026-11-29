@@ -12,6 +12,7 @@ class AudioPlot(QWidget):
     seek = Signal(float)
     selection_changed = Signal(float, float)
     zoom_requested = Signal(float, float)
+    spectral_cursor = Signal(float, float, float)
 
     def __init__(self):
         super().__init__()
@@ -184,6 +185,7 @@ class AudioPlot(QWidget):
             event.accept()
 
     def mouseMoveEvent(self, event):
+        self._emit_spectral_cursor(event.position().x(), event.position().y())
         if self.drag_anchor is not None and event.buttons() & Qt.MouseButton.LeftButton:
             if abs(event.position().x() - self.drag_origin) >= 4:
                 self.dragging = True
@@ -193,6 +195,43 @@ class AudioPlot(QWidget):
                 )
                 self.selection_changed.emit(*self.selection)
                 self.update()
+
+    def _emit_spectral_cursor(self, x, y):
+        if self.preview is None or self.view == "Waveform":
+            return
+        left = 48
+        right = self.width() - 12
+        top, bottom = 12, self.height() - 26
+        if not left <= x <= right or not top <= y <= bottom:
+            return
+        duration = self.preview["seconds"]
+        span = max(0.001, self.visible_seconds())
+        start = min(self.offset, max(0, duration - span))
+        time = start + (x - left) / max(1, right - left) * span
+        axis = np.asarray(self.preview["feature_axis"])
+        features = self.preview["features"]
+        fraction = (y - top) / max(1, bottom - top)
+        if self.view == "MFCC":
+            target = (1 - fraction) * (len(axis) - 1)
+            row = int(np.clip(round(target), 0, len(axis) - 1))
+        else:
+            settings = self.preview["spectral_settings"]
+            logarithmic = self.view == "Spectrogram" and settings.frequency_scale == "Logarithmic"
+            low = (
+                max(settings.frequency_min, axis[axis > 0].min())
+                if logarithmic and np.any(axis > 0)
+                else settings.frequency_min
+            )
+            high = settings.frequency_max or self.preview["rate"] / 2
+            if logarithmic:
+                target = high * (low / high) ** fraction
+                distances = np.abs(np.log(np.maximum(axis, low)) - np.log(target))
+            else:
+                target = high - fraction * (high - low)
+                distances = np.abs(axis - target)
+            row = int(np.argmin(distances))
+        column = int(np.clip(time / duration * features.shape[1], 0, features.shape[1] - 1))
+        self.spectral_cursor.emit(time, float(axis[row]), float(features[row, column]))
 
     def mouseReleaseEvent(self, event):
         if self.drag_anchor is not None and event.button() == Qt.MouseButton.LeftButton:

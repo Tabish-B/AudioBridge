@@ -22,6 +22,9 @@ from .widgets import button, label
 
 class EditorPanel(QFrame):
     spectral_export_requested = Signal()
+    spectral_data_export_requested = Signal()
+    spectrogram_focus_requested = Signal()
+    spectral_channel_changed = Signal(str)
     zoom_requested = Signal(float)
     play_requested = Signal()
     restart_requested = Signal()
@@ -50,6 +53,12 @@ class EditorPanel(QFrame):
         self.view = QComboBox()
         self.view.addItems(["Waveform", "Spectrogram", "Mel spectrogram", "MFCC"])
         self.view_toolbar.addWidget(self.view)
+        self.spectral_channel = QComboBox()
+        self.spectral_channel.addItems(["Mix", "Left", "Right"])
+        self.spectral_channel.setToolTip("Choose which stereo signal feeds spectral analysis")
+        self.spectral_channel.currentTextChanged.connect(self.spectral_channel_changed.emit)
+        self.spectral_channel.hide()
+        self.view_toolbar.addWidget(self.spectral_channel)
         self.zoom = QComboBox()
         self.zoom.addItems(
             [
@@ -69,6 +78,19 @@ class EditorPanel(QFrame):
         self.export_spectral.setToolTip("Save the full-recording spectral image as a PNG")
         self.export_spectral.setVisible(False)
         self.view_toolbar.addWidget(self.export_spectral)
+        self.export_features = button(
+            "Export features…", self.spectral_data_export_requested.emit, "quiet"
+        )
+        self.export_features.setToolTip(
+            "Export numeric features and the analysis settings as an NPZ file"
+        )
+        self.export_features.setVisible(False)
+        self.view_toolbar.addWidget(self.export_features)
+        self.focus_spectrogram = button(
+            "Focus view", self.spectrogram_focus_requested.emit, "quiet"
+        )
+        self.focus_spectrogram.setVisible(False)
+        self.view_toolbar.addWidget(self.focus_spectrogram)
         self.view_toolbar.addStretch()
         self.zoom_in = button("+", lambda: self.zoom_requested.emit(0.5), "quiet")
         self.zoom_out = button("−", lambda: self.zoom_requested.emit(2), "quiet")

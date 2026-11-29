@@ -13,7 +13,7 @@ Built with Python, Qt, NumPy, SciPy, and FFmpeg.
 
 | Workspace | What you can do |
 | --- | --- |
-| **Audio editor** | Inspect waveforms, spectrograms, Mel spectrograms, and MFCCs. Configure FFT, hop, window, frequency, and dB ranges; export full-recording spectral images. |
+| **Audio editor** | Inspect waveforms, spectrograms, Mel spectrograms, and MFCCs. Configure FFT, hop, window, frequency, and dB ranges; focus the spectrogram in a linked window; inspect stereo channels; export PNGs or numeric features with settings. |
 | **Region editing** | Zoom, drag a selection, enter timestamps, listen to the selection, export a clip, or split at the cursor. |
 | **Conversion studio** | Batch-export WAV, FLAC, MP3, AIFF, or a supported original container. |
 | **Signal checks** | Review levels and quiet sections for one recording or scan the full queue; export a CSV report. |

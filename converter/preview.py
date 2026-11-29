@@ -15,7 +15,7 @@ MAX_WAVE_BINS = 12000
 MAX_SPECTRUM_COLUMNS = 1600
 
 
-def build_preview(path: Path, settings=None):
+def build_preview(path: Path, settings=None, spectral_channel="Mix"):
     settings = settings or SpectralSettings()
     metadata = AudioInspector().inspect(path)
     if metadata.get("error"):
@@ -29,6 +29,10 @@ def build_preview(path: Path, settings=None):
     settings.validate(rate)
     spectral = SpectralAccumulator(rate, duration, settings, MAX_SPECTRUM_COLUMNS)
     channel_count = 2 if metadata["channels"] == 2 else 1
+    if spectral_channel not in ("Mix", "Left", "Right"):
+        raise ValueError("Choose Mix, Left, or Right for spectral analysis.")
+    if channel_count == 1:
+        spectral_channel = "Mix"
     lows, highs = [], []
     channel_squares = np.zeros(channel_count, dtype=np.float64)
     channel_sums = np.zeros(channel_count, dtype=np.float64)
@@ -77,7 +81,14 @@ def build_preview(path: Path, settings=None):
                 blocks = padded.reshape(-1, bucket, channel_count)
                 lows.append(blocks.min(axis=1).T)
                 highs.append(blocks.max(axis=1).T)
-                spectral.consume(data.mean(axis=1))
+                spectral_data = (
+                    data[:, 0]
+                    if spectral_channel == "Left"
+                    else data[:, 1]
+                    if spectral_channel == "Right" and channel_count == 2
+                    else data.mean(axis=1)
+                )
+                spectral.consume(spectral_data)
                 samples += len(data)
             code = process.wait()
             if code:
@@ -122,7 +133,13 @@ def build_preview(path: Path, settings=None):
         seconds=samples / rate,
         rate=rate,
         features=values,
+        feature_axis=(
+            np.arange(values.shape[0], dtype=np.float32)
+            if settings.mode == "MFCC"
+            else spectral.frequencies.astype(np.float32)
+        ),
         spectrum=rgb,
+        spectral_channel=spectral_channel,
         spectral_settings=settings,
         frequency_ticks=ticks,
         spectral_legend=legend,

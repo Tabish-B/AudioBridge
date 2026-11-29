@@ -87,10 +87,10 @@ class StudioTests(unittest.TestCase):
     def test_slow_preview_does_not_block_clicks_or_duplicate_work(self):
         calls = []
 
-        def slow_preview(path, settings=None):
+        def slow_preview(path, settings=None, spectral_channel="Mix"):
             calls.append(path)
             time.sleep(0.3)
-            return build_preview(path, settings)
+            return build_preview(path, settings, spectral_channel)
 
         ticks = []
         timer = QTimer()
@@ -286,6 +286,27 @@ class StudioTests(unittest.TestCase):
         controls.hop.setValue(8192)
         w._apply_spectral()
         self.assertIn("Hop length", w.status.text())
+
+    def test_spectral_focus_window_and_numeric_export(self):
+        self.load()
+        w = self.window
+        w.editor.view.setCurrentText("Spectrogram")
+        w._open_spectrogram_focus()
+        focus = w.spectrogram_window
+        self.assertIsNotNone(focus)
+        self.assertTrue(focus.isVisible())
+        focus.plot.spectral_cursor.emit(0.5, 440, -20)
+        self.assertIn("440.0 Hz", focus.readout.text())
+
+        destination = self.base / "features.npz"
+        with patch("ui.studio.QFileDialog.getSaveFileName", return_value=(str(destination), "")):
+            w._export_spectral_data()
+        with np.load(destination) as archive:
+            self.assertIn("features", archive)
+            self.assertIn("feature_axis", archive)
+            self.assertIn("time_seconds", archive)
+            self.assertIn('"fft_size": 1024', str(archive["metadata_json"]))
+        focus.close()
 
     def test_selection_playback_is_an_exact_clip(self):
         self.load()
