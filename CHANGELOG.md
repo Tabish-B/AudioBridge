@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- Added a dedicated IPA alignment page beneath Signal checks, refreshed primary actions with consistent line icons, and clarified the navigation path.
 - Added a reviewable workflow to distribute a full IPA transcription across an EAF's timed blocks and save it as a linked tier without changing the source file.
 - Made PCM bit-depth state visible in the output summary and clarified when a selected codec doesn't use PCM depth.
 - Added full-recording PNG export for spectrogram, Mel, and MFCC views, with time/value axes and analysis metadata.

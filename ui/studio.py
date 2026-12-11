@@ -13,7 +13,7 @@ if sys.platform == "darwin":
     os.environ.setdefault("QT_MEDIA_BACKEND", "darwin")
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
@@ -178,18 +178,28 @@ class AudioBridgeGUI(QMainWindow):
         nav.addWidget(label(f"VERSION {__version__}", "eyebrow"))
         nav.addSpacing(24)
         self.nav_buttons = []
-        for index, title in [
-            (0, "Conversion studio"),
-            (2, "Audio editor"),
-            (1, "Signal checks"),
+        for index, title, icon_name in [
+            (0, "Conversion studio", "convert"),
+            (2, "Audio editor", "waveform"),
+            (1, "Signal checks", "checks"),
+            (3, "IPA alignment", "ipa"),
         ]:
-            item = button(title, lambda checked=False, page=index: self._set_page(page), "nav")
+            item = button(
+                title,
+                lambda checked=False, page=index: self._set_page(page),
+                "nav",
+            )
+            item.setIcon(QIcon(str(ASSET_DIR / "icons" / f"nav-{icon_name}.svg")))
             item.setCheckable(True)
             item.setProperty("page", index)
+            item.setIconSize(QSize(18, 18))
             nav.addWidget(item)
             self.nav_buttons.append(item)
         nav.addStretch()
-        nav.addWidget(button("Help & shortcuts", self._show_help, "nav"))
+        help_button = button("Help & shortcuts", self._show_help, "nav")
+        help_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-help.svg")))
+        help_button.setIconSize(QSize(18, 18))
+        nav.addWidget(help_button)
         privacy = label(
             "Your audio. Your device.\n\nProcessed locally.\nOriginal files stay intact.", "muted"
         )
@@ -207,7 +217,9 @@ class AudioBridgeGUI(QMainWindow):
         studio_scroll.setWidget(self.studio_content)
         self.pages.addWidget(studio_scroll)
         self.page_picker = QComboBox()
-        self.page_picker.addItems(["Conversion studio", "Signal checks", "Audio editor"])
+        self.page_picker.addItems(
+            ["Conversion studio", "Signal checks", "Audio editor", "IPA alignment"]
+        )
         self.page_picker.currentIndexChanged.connect(self._set_page)
         # The compact page picker stays outside the scrolling pages.
         mobile_host = QWidget()
@@ -242,8 +254,12 @@ class AudioBridgeGUI(QMainWindow):
         copy.addWidget(note)
         self.upload_row.addLayout(copy, 1)
         actions = QVBoxLayout()
-        actions.addWidget(button("+   Select files", self._upload_files, "primary"))
-        actions.addWidget(button("Select a folder", self._upload_folder, "quiet"))
+        self.upload_files_button = button("Select files", self._upload_files, "primary")
+        self.upload_files_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-upload.svg")))
+        actions.addWidget(self.upload_files_button)
+        self.upload_folder_button = button("Select a folder", self._upload_folder, "quiet")
+        self.upload_folder_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-folder.svg")))
+        actions.addWidget(self.upload_folder_button)
         self.upload_row.addLayout(actions)
         box.addLayout(self.upload_row)
         center.addWidget(upload)
@@ -259,6 +275,8 @@ class AudioBridgeGUI(QMainWindow):
         queue_actions = QHBoxLayout()
         self.remove_button = button("Remove selected", self._remove_file, "quiet")
         self.clear_button = button("Clear all", self._clear_files, "quiet")
+        self.remove_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-remove.svg")))
+        self.clear_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-clear.svg")))
         queue_actions.addWidget(self.remove_button)
         queue_actions.addWidget(self.clear_button)
         queue_actions.addStretch()
@@ -331,7 +349,8 @@ class AudioBridgeGUI(QMainWindow):
         self.output_summary = label("", "muted")
         self.output_summary.setWordWrap(True)
         self.footer_actions.addWidget(self.output_summary, 1)
-        self.convert_button = button("Convert files   →", self._start_conversion, "primary")
+        self.convert_button = button("Convert files", self._start_conversion, "primary")
+        self.convert_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-convert.svg")))
         self.convert_button.setEnabled(False)
         self.footer_actions.addWidget(self.convert_button)
         layout.addLayout(self.footer_actions)
@@ -346,6 +365,7 @@ class AudioBridgeGUI(QMainWindow):
         self.editor_feedback = label("Recording ready", "muted")
         self.editor_feedback.setWordWrap(True)
         self.editor_page_layout.addWidget(self.editor_feedback)
+        self._build_ipa_page()
         self._update_summary()
         self._set_page(0)
         self._apply_responsive()
@@ -451,18 +471,40 @@ class AudioBridgeGUI(QMainWindow):
         self.audit_scope.addItems(["Selected recording", "Entire queue"])
         audit.addWidget(self.audit_scope)
         self.audit_button = button("Run signal checks", self._audit, "primary")
+        self.audit_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "nav-checks.svg")))
         audit.addWidget(self.audit_button)
         self.audit_export = button("Export results CSV", self._export_audit)
+        self.audit_export.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-export.svg")))
         self.audit_export.setEnabled(False)
         audit.addWidget(self.audit_export)
-        self.ipa_alignment_button = button(
-            "Create IPA tier from ELAN file…", self._open_ipa_alignment
-        )
-        audit.addWidget(self.ipa_alignment_button)
         self.audit_text = QTextEdit()
         self.audit_text.setReadOnly(True)
         self.audit_text.setMinimumHeight(240)
         audit.addWidget(self.audit_text, 1)
+
+    def _build_ipa_page(self):
+        layout = self._research_page(
+            "IPA alignment",
+            "Use a timed ELAN transcription to distribute a complete IPA transcription into matching time-linked blocks.",
+        )
+        instructions, content = card()
+        content.addWidget(label("How it works", "heading"))
+        detail = label(
+            "Choose an EAF file and its timed Devanagari tier. Paste the full IPA transcription. AudioBridge proposes block boundaries from the source word counts; review and edit every IPA block before saving a new EAF. The original file stays unchanged.",
+            "muted",
+        )
+        detail.setWordWrap(True)
+        content.addWidget(detail)
+        layout.addWidget(instructions)
+        self.ipa_alignment_status = label("No ELAN file selected.", "muted")
+        self.ipa_alignment_status.setWordWrap(True)
+        layout.addWidget(self.ipa_alignment_status)
+        self.ipa_alignment_button = button(
+            "  Open ELAN file and add IPA tier…", self._open_ipa_alignment, "primary"
+        )
+        self.ipa_alignment_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "nav-ipa.svg")))
+        layout.addWidget(self.ipa_alignment_button)
+        layout.addStretch()
 
     def _audit(self):
         if self.audit_busy:

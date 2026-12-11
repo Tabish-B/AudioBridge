@@ -67,6 +67,6 @@ After conversion, the footer lists the verified output codec, sample rate, and c
 
 ## Create a time-linked IPA tier
 
-From **Signal checks**, choose **Create IPA tier from ELAN file** and open an `.eaf` file. Select a timed source tier, paste the complete IPA transcription, and distribute it into proposed blocks. AudioBridge splits IPA words proportionally to the word counts in each source annotation. Review and edit every proposed IPA block before saving. If the word counts differ, AudioBridge flags that the proposed boundaries may need correction.
+Open **IPA alignment** from the sidebar, choose **Open ELAN file and add IPA tier**, then select an `.eaf` file. Select a timed source tier, paste the complete IPA transcription, and distribute it into proposed blocks. AudioBridge splits IPA words proportionally to the word counts in each source annotation. Review and edit every proposed IPA block before saving. If the word counts differ, AudioBridge flags that the proposed boundaries may need correction.
 
 The output is saved as a new EAF. Its IPA tier is a one-to-one symbolic association child of the selected source tier, so each IPA block inherits the corresponding source annotation's time interval. Existing tiers and timing are retained. This is a segmentation aid: the automatic word-based split is a proposal and must be checked by the researcher. It does not acoustically align individual IPA words within each Devanagari interval.

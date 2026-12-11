@@ -69,6 +69,17 @@ class StudioTests(unittest.TestCase):
             )
         )
 
+    def test_ipa_alignment_has_its_own_page_after_signal_checks(self):
+        w = self.window
+        titles = [item.text() for item in w.nav_buttons]
+        self.assertEqual(
+            titles, ["Conversion studio", "Audio editor", "Signal checks", "IPA alignment"]
+        )
+        w._set_page(3)
+        self.assertEqual(w.pages.currentIndex(), 3)
+        self.assertEqual(w.page_picker.currentText(), "IPA alignment")
+        self.assertTrue(w.ipa_alignment_button.isVisible())
+
     def test_single_click_player_pause_seek_speed_and_volume(self):
         self.load()
         w = self.window
