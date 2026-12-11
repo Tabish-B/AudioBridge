@@ -4,6 +4,7 @@ import csv
 import json
 import os
 import sys
+import xml.etree.ElementTree as ET
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -454,6 +455,10 @@ class AudioBridgeGUI(QMainWindow):
         self.audit_export = button("Export results CSV", self._export_audit)
         self.audit_export.setEnabled(False)
         audit.addWidget(self.audit_export)
+        self.ipa_alignment_button = button(
+            "Create IPA tier from ELAN file…", self._open_ipa_alignment
+        )
+        audit.addWidget(self.ipa_alignment_button)
         self.audit_text = QTextEdit()
         self.audit_text.setReadOnly(True)
         self.audit_text.setMinimumHeight(240)
@@ -492,6 +497,21 @@ class AudioBridgeGUI(QMainWindow):
             return results
 
         self._submit("audit", None, scan)
+
+    def _open_ipa_alignment(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open ELAN transcription", "", "ELAN files (*.eaf)"
+        )
+        if not path:
+            return
+        try:
+            from .ipa_alignment_dialog import IPAAlignmentDialog
+
+            dialog = IPAAlignmentDialog(path, self)
+        except (OSError, ValueError, ET.ParseError) as exc:
+            QMessageBox.warning(self, "Could not read ELAN file", str(exc))
+            return
+        dialog.exec()
 
     def _finish_audit(self, result):
         self.audit_busy = False

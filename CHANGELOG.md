@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- Added a reviewable workflow to distribute a full IPA transcription across an EAF's timed blocks and save it as a linked tier without changing the source file.
 - Made PCM bit-depth state visible in the output summary and clarified when a selected codec doesn't use PCM depth.
 - Added full-recording PNG export for spectrogram, Mel, and MFCC views, with time/value axes and analysis metadata.
 - Kept playback and file shortcuts available when dropdowns or time controls have focus; text entry keeps its normal key behavior.
