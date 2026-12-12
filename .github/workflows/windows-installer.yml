@@ -29,8 +29,8 @@ jobs:
           choco install innosetup --yes --no-progress
           if ($LASTEXITCODE -ne 0) { throw "Could not install Inno Setup." }
 
-          $ffmpeg = Get-ChildItem "$env:ChocolateyInstall\lib\ffmpeg*" -Filter ffmpeg.exe -File -Recurse |
-            Where-Object { $_.FullName -notmatch "\\tools\\shimgen\\" } |
+          $ffmpegRoot = Join-Path $env:ProgramData "chocolatey\lib\ffmpeg\tools"
+          $ffmpeg = Get-ChildItem -LiteralPath $ffmpegRoot -Filter ffmpeg.exe -File -Recurse |
             Select-Object -First 1
           if (-not $ffmpeg) { throw "Could not locate the FFmpeg executable installed by Chocolatey." }
           "AUDIOBRIDGE_FFMPEG_DIR=$($ffmpeg.Directory.FullName)" >> $env:GITHUB_ENV
