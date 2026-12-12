@@ -50,7 +50,7 @@ On macOS, the UI requests Helvetica Neue with explicit Indic and emoji fallback 
 
 Build the installer on Windows 10 or 11 (64-bit). PyInstaller builds for the operating system it runs on, so this package cannot be produced from macOS.
 
-To build it on GitHub, run the **Windows installer** workflow from the Actions tab. Download the `AudioBridge-Windows-Installer` artifact from the completed run. The workflow installs FFmpeg and Inno Setup on a temporary Windows runner, then packages the setup executable. Artifacts are kept for 30 days.
+To build it on GitHub, run the **Windows installer** workflow from the Actions tab. The workflow installs FFmpeg and Inno Setup on a temporary Windows runner, packages the setup executable, installs it silently, checks the bundled FFmpeg tools, and starts the app for a short smoke test. Download the `AudioBridge-Windows-Installer` artifact from a successful run. Artifacts are kept for 30 days.
 
 Install Python 3.12, Inno Setup 6, and a redistributable FFmpeg build. Keep `ffmpeg.exe`, `ffprobe.exe`, and any DLLs shipped with that build together in a folder. In PowerShell, from the repository root, run:
 

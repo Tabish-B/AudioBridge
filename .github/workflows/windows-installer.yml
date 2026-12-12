@@ -39,6 +39,32 @@ jobs:
         shell: pwsh
         run: .\packaging\windows\build-installer.ps1
 
+      - name: Install and smoke-test the app
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "dist\installer\AudioBridge-Setup-*.exe" -File | Select-Object -First 1
+          if (-not $installer) { throw "The setup installer was not created." }
+
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "The installer exited with code $($install.ExitCode)." }
+
+          $appDirectory = Join-Path $env:LOCALAPPDATA "Programs\AudioBridge"
+          $appPath = Join-Path $appDirectory "AudioBridge.exe"
+          if (-not (Test-Path $appPath -PathType Leaf)) { throw "AudioBridge.exe was not installed." }
+
+          foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
+            $bundledTool = Get-ChildItem -LiteralPath $appDirectory -Filter $tool -File -Recurse | Select-Object -First 1
+            if (-not $bundledTool) { throw "$tool was not bundled with the installation." }
+            & $bundledTool.FullName -version | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "$tool could not run from the installed app." }
+          }
+
+          $app = Start-Process -FilePath $appPath -PassThru
+          Start-Sleep -Seconds 10
+          $app.Refresh()
+          if ($app.HasExited) { throw "AudioBridge closed during its startup smoke test." }
+          Stop-Process -Id $app.Id -Force
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
