@@ -45,3 +45,20 @@ Screenshots render the actual Qt widgets offscreen with generated audio; they do
 `assets/icons/AppIcon.appiconset` contains native-size, antialiased rounded PNGs for the Qt runtime and macOS packaging. Its 1x/2x scale metadata is applied by `ui/resources.py` so Qt can choose the appropriate Retina bitmap. `assets/audiobridge.png` is the same vector-drawn mark at 512 px, used in the sidebar and README; `assets/icons/AudioBridge.ico` provides Windows icon sizes. Regenerate all icon files with `python tools/generate_icons.py`; rendering each size directly avoids soft edges from repeatedly resizing a small raster source. The selected supplied splash art is `assets/splash.png`, center-cropped at display time for a desktop startup panel. It closes when the workspace is ready, with no forced delay. `ui/resources.py` resolves these paths for source and bundled runtimes.
 
 On macOS, the UI requests Helvetica Neue with explicit Indic and emoji fallback families instead of the private `.AppleSystemUIFont` alias. The stylesheet sets text size and color without overriding the selected font family.
+
+## Windows installer
+
+Build the installer on Windows 10 or 11 (64-bit). PyInstaller builds for the operating system it runs on, so this package cannot be produced from macOS.
+
+To build it on GitHub, run the **Windows installer** workflow from the Actions tab. Download the `AudioBridge-Windows-Installer` artifact from the completed run. The workflow installs FFmpeg and Inno Setup on a temporary Windows runner, then packages the setup executable. Artifacts are kept for 30 days.
+
+Install Python 3.12, Inno Setup 6, and a redistributable FFmpeg build. Keep `ffmpeg.exe`, `ffprobe.exe`, and any DLLs shipped with that build together in a folder. In PowerShell, from the repository root, run:
+
+```powershell
+$env:AUDIOBRIDGE_FFMPEG_DIR = 'C:\tools\ffmpeg\bin'
+.\packaging\windows\build-installer.ps1
+```
+
+The script creates a Python build environment, packages AudioBridge and FFmpeg, then uses Inno Setup to produce `dist\installer\AudioBridge-Setup-<version>.exe`. The wizard displays the MIT license for acceptance, installs for the current user, creates a Start menu shortcut (and an optional desktop shortcut), and offers to launch AudioBridge when setup finishes. The installed app has no Python or FFmpeg installation step.
+
+Use an FFmpeg build whose license and included codecs are suitable for redistribution. FFmpeg is separately licensed; bundling it does not change the AudioBridge license.

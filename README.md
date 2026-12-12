@@ -33,7 +33,7 @@ python audio_converter.py
 ```
 
 On macOS, install FFmpeg with `brew install ffmpeg`; on Ubuntu/Debian, use `sudo apt install ffmpeg`.
-Windows builds are linked from [FFmpeg's download page](https://ffmpeg.org/download.html).
+Windows users can run from source with Python and FFmpeg, or build the guided installer on Windows using [the packaging instructions](docs/DEVELOPMENT.md#windows-installer). The installer bundles the Python application and FFmpeg so users do not need to install either separately. A Windows installer binary has not been published yet; the GitHub Actions workflow can build one for download.
 
 ## Start with a recording
 
@@ -45,6 +45,6 @@ The screenshots use generated test audio. Whole-file feature views are time summ
 
 ## License
 
-[MIT](LICENSE). Qt/PySide6 and FFmpeg retain their own licenses. This is a source release; macOS is the validated platform and signed installers are not included.
+[MIT](LICENSE). Qt/PySide6 and FFmpeg retain their own licenses. macOS is the validated platform; the Windows installer build steps are in [Development](docs/DEVELOPMENT.md#windows-installer).
 
 Built by [Tabish Butt](https://github.com/Tabish-B).

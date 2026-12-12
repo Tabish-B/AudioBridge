@@ -27,7 +27,14 @@ def application_icon():
     icon = QIcon()
     catalog = json.loads((ICON_SET / "Contents.json").read_text())
     for entry in catalog["images"]:
-        pixmap = QPixmap(str(ICON_SET / entry["filename"]))
+        icon_path = ICON_SET / entry["filename"]
+        if not icon_path.is_file():
+            continue
+        pixmap = QPixmap(str(icon_path))
         pixmap.setDevicePixelRatio(float(entry["scale"].removesuffix("x")))
         icon.addPixmap(pixmap)
+    if icon.isNull():
+        fallback_icon = ASSET_DIR / "icons" / "AudioBridge.ico"
+        if fallback_icon.is_file():
+            icon = QIcon(str(fallback_icon))
     return icon

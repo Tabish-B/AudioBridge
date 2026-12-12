@@ -28,20 +28,20 @@ def get_executable_path(executable_name: str) -> Optional[Path]:
     Returns:
         Path to the executable if found, None otherwise
     """
-    # Check for bundled executable first
+    # Check beside the app and inside PyInstaller's runtime directory first.
     if getattr(sys, "frozen", False):
-        # Running as packaged executable (PyInstaller)
-        app_dir = Path(sys.executable).parent
+        app_dirs = [Path(sys.executable).parent]
+        runtime_dir = getattr(sys, "_MEIPASS", None)
+        if runtime_dir:
+            app_dirs.append(Path(runtime_dir))
     else:
-        # Running as script (development)
-        app_dir = Path(__file__).parent.parent
+        app_dirs = [Path(__file__).parent.parent]
 
-    # Check for executable in app directory
-    bundled_path = (
-        app_dir / f"{executable_name}.exe" if sys.platform == "win32" else app_dir / executable_name
-    )
-    if bundled_path.exists() and bundled_path.is_file():
-        return bundled_path
+    executable = f"{executable_name}.exe" if sys.platform == "win32" else executable_name
+    for app_dir in app_dirs:
+        bundled_path = app_dir / executable
+        if bundled_path.is_file():
+            return bundled_path
 
     # Fall back to system PATH
     system_path = shutil.which(executable_name)

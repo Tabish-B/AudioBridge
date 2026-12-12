@@ -1,0 +1,48 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg and Inno Setup
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Could not install FFmpeg." }
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Could not install Inno Setup." }
+
+          $ffmpeg = Get-ChildItem "$env:ChocolateyInstall\lib\ffmpeg*" -Filter ffmpeg.exe -File -Recurse |
+            Where-Object { $_.FullName -notmatch "\\tools\\shimgen\\" } |
+            Select-Object -First 1
+          if (-not $ffmpeg) { throw "Could not locate the FFmpeg executable installed by Chocolatey." }
+          "AUDIOBRIDGE_FFMPEG_DIR=$($ffmpeg.Directory.FullName)" >> $env:GITHUB_ENV
+
+      - name: Build setup installer
+        shell: pwsh
+        run: .\packaging\windows\build-installer.ps1
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AudioBridge-Windows-Installer
+          path: dist/installer/AudioBridge-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
