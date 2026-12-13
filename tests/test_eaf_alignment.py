@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from converter.eaf_alignment import (
     add_reference_tier,
@@ -68,6 +69,26 @@ class EAFAlignmentTests(unittest.TestCase):
             add_reference_tier(tree, root, tiers[0], ["one", "two"], "Devanagari Script")
         result = add_reference_tier(tree, root, tiers[0], ["", "two"])
         self.assertIsNotNone(result)
+
+    def test_generated_tier_defaults_after_source_or_can_be_placed_at_end(self):
+        for placement, expected in [
+            ("after_source", ["Devanagari Script", "IPA", "Other"]),
+            ("end", ["Devanagari Script", "Other", "IPA"]),
+        ]:
+            with self.subTest(placement=placement):
+                tree, root, tiers = read_timed_tiers(self.path)
+                ET.SubElement(root, "TIER", {"TIER_ID": "Other"})
+
+                add_reference_tier(
+                    tree,
+                    root,
+                    tiers[0],
+                    ["nəməs.teː", "aːp kɛːsɛː hɛ̃ː"],
+                    placement=placement,
+                )
+
+                actual = [tier.get("TIER_ID") for tier in root if tier.tag == "TIER"]
+                self.assertEqual(actual, expected)
 
 
 if __name__ == "__main__":

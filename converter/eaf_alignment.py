@@ -74,8 +74,23 @@ def split_ipa_by_reference(ipa_text, annotations):
     return result
 
 
-def add_reference_tier(tree, root, source_tier, ipa_blocks, tier_name="IPA"):
+def join_source_annotations(annotations):
+    """Join timed source text into one transcription, keeping block order and spacing."""
+    blocks = [" ".join(item["text"].split()) for item in annotations]
+    return " ".join(block for block in blocks if block)
+
+
+def add_reference_tier(
+    tree, root, source_tier, ipa_blocks, tier_name="IPA", placement="after_source"
+):
+    if placement not in ("after_source", "end"):
+        raise ValueError("Choose to place the IPA tier after its source or at the end.")
     tiers = _children(root, "TIER")
+    source_element = next(
+        (tier for tier in tiers if tier.get("TIER_ID") == source_tier["id"]), None
+    )
+    if source_element is None:
+        raise ValueError("Could not find the selected source tier in this EAF file.")
     if any(tier.get("TIER_ID") == tier_name for tier in tiers):
         raise ValueError(f"A tier named {tier_name!r} already exists. Choose another name.")
     source_annotations = source_tier["annotations"]
@@ -170,14 +185,17 @@ def add_reference_tier(tree, root, source_tier, ipa_blocks, tier_name="IPA"):
             },
         )
         ET.SubElement(reference, qualify("ANNOTATION_VALUE")).text = value.strip()
-    root.insert(
-        max(
-            (i for i, child in enumerate(root) if child.tag.rsplit("}", 1)[-1] == "TIER"),
-            default=-1,
+    if placement == "after_source":
+        index = list(root).index(source_element) + 1
+    else:
+        index = (
+            max(
+                (i for i, child in enumerate(root) if child.tag.rsplit("}", 1)[-1] == "TIER"),
+                default=-1,
+            )
+            + 1
         )
-        + 1,
-        tier,
-    )
+    root.insert(index, tier)
     return tree
 
 

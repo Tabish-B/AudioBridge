@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QDialog,
     QFileDialog,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from converter.eaf_alignment import (
     add_reference_tier,
+    join_source_annotations,
     read_timed_tiers,
     save_eaf,
     split_ipa_by_reference,
@@ -44,7 +46,15 @@ class IPAAlignmentDialog(QDialog):
             [f"{tier['id']} · {len(tier['annotations'])} blocks" for tier in self.tiers]
         )
         self.source_tier.currentIndexChanged.connect(self._tier_changed)
-        layout.addWidget(self.source_tier)
+        source_row = QHBoxLayout()
+        source_row.addWidget(self.source_tier, 1)
+        self.copy_source_button = QPushButton("Copy all source text")
+        self.copy_source_button.setToolTip(
+            "Copy the selected tier’s annotation text as one space-separated transcription."
+        )
+        self.copy_source_button.clicked.connect(self._copy_source_text)
+        source_row.addWidget(self.copy_source_button)
+        layout.addLayout(source_row)
         layout.addWidget(
             QLabel(
                 "Paste the complete IPA transcription. AudioBridge distributes its words across the timed blocks using each source block’s word count; review every row before saving."
@@ -70,6 +80,13 @@ class IPAAlignmentDialog(QDialog):
         controls.addWidget(self.tier_name)
         controls.addStretch()
         layout.addLayout(controls)
+        placement = QHBoxLayout()
+        placement.addWidget(QLabel("Place IPA tier"))
+        self.tier_placement = QComboBox()
+        self.tier_placement.addItem("Immediately after the selected source tier", "after_source")
+        self.tier_placement.addItem("At the end of the tier list", "end")
+        placement.addWidget(self.tier_placement, 1)
+        layout.addLayout(placement)
         self.status = QLabel(
             "Choose the timed source tier, paste IPA, and review the proposed split."
         )
@@ -101,6 +118,17 @@ class IPAAlignmentDialog(QDialog):
         self.table.setRowCount(0)
         self.save_button.setEnabled(False)
         self.status.setText("Tier changed. Distribute IPA again to review blocks for this tier.")
+
+    def _copy_source_text(self):
+        annotations = self._selected_tier()["annotations"]
+        text = join_source_annotations(annotations)
+        if not text:
+            self.status.setText("The selected tier has no annotation text to copy.")
+            return
+        QApplication.clipboard().setText(text)
+        self.status.setText(
+            f"Copied all text from {len(annotations)} timed source blocks to the clipboard."
+        )
 
     def _preview(self):
         try:
@@ -145,7 +173,14 @@ class IPAAlignmentDialog(QDialog):
         try:
             tree, root, tiers = read_timed_tiers(self.source_path)
             source = next(tier for tier in tiers if tier["id"] == self._selected_tier()["id"])
-            tree = add_reference_tier(tree, root, source, blocks, tier_name)
+            tree = add_reference_tier(
+                tree,
+                root,
+                source,
+                blocks,
+                tier_name,
+                self.tier_placement.currentData(),
+            )
         except (ValueError, StopIteration) as exc:
             QMessageBox.warning(self, "Cannot create IPA tier", str(exc))
             return
