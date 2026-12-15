@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Pahari Dialects ASR Preservation Project
+Copyright (c) 2026 Preservation and Promotion of Endangered dialect of Erstwhile Doda District
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -24,21 +24,29 @@ SOFTWARE.
 
 FFmpeg License Notice
 
-This application uses an external FFmpeg installation. FFmpeg's license
-is LGPL or GPL depending on how that build was configured.
+AudioBridge uses FFmpeg and FFprobe. The Windows installer bundles these
+tools. Source installations require them separately. FFmpeg's license depends
+on the build configuration. The Windows installer built by the GitHub workflow
+uses the GPLv3 FFmpeg build from gyan.dev. See Third-party licenses in the
+installation folder for the bundled build information and license text.
 
-FFmpeg source code and license information are available at:
+FFmpeg source and license information:
+https://ffmpeg.org/download.html
 https://ffmpeg.org/legal.html
+https://www.gyan.dev/ffmpeg/builds/
 
 ---
 
 Third-Party Library Licenses
 
-This application uses the following third-party libraries:
+Third-party components retain their respective licenses.
 
 - numpy: BSD License
 - soundfile: BSD License
-- PySide6 / Qt: LGPLv3, GPLv3, or commercial licensing (see https://doc.qt.io/qtforpython-6/licenses.html)
+- PySide6 / Qt: LGPLv3, GPLv3, or commercial licensing. Some components have additional terms.
+  https://doc.qt.io/qtforpython-6/licenses.html
 - scipy: BSD License
+- libsndfile: LGPLv2.1 or later, when included with SoundFile
+- Python: Python Software Foundation license
 
 See individual library documentation for full license terms.

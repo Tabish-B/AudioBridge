@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.1.1 — 2026-12-15
+
+- Corrected the project name in Windows installer metadata and the license notice.
+- Included third-party license notices and bundled FFmpeg build information with Windows installations.
+
 ## 4.1.0 — 2026-11-26
 
 - Combined selected-file and queue signal checks in one workflow with a shared CSV report.

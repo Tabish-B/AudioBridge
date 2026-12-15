@@ -1,4 +1,5 @@
 #define AppName "AudioBridge"
+#define ProjectName "Preservation and Promotion of Endangered dialect of Erstwhile Doda District"
 #define AppVersion GetEnv("AUDIOBRIDGE_VERSION")
 #define RepoDir GetEnv("AUDIOBRIDGE_REPO_DIR")
 #define BuildDir GetEnv("AUDIOBRIDGE_DIST_DIR")
@@ -22,6 +23,9 @@ AppId={{A55A6425-48B5-4F79-8D40-BA5C535E0AF1}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Tabish Butt
+AppComments=AudioBridge is a desktop audio workspace for the {#ProjectName} project.
+AppCopyright=Copyright (c) 2026 {#ProjectName}
+VersionInfoDescription=AudioBridge Setup for {#ProjectName}
 DefaultDirName={localappdata}\Programs\AudioBridge
 DefaultGroupName=AudioBridge
 DisableProgramGroupPage=yes

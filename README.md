@@ -33,7 +33,7 @@ python audio_converter.py
 ```
 
 On macOS, install FFmpeg with `brew install ffmpeg`; on Ubuntu/Debian, use `sudo apt install ffmpeg`.
-Windows users can run from source with Python and FFmpeg, or build the guided installer on Windows using [the packaging instructions](docs/DEVELOPMENT.md#windows-installer). The installer bundles the Python application and FFmpeg so users do not need to install either separately. A Windows installer binary has not been published yet; the GitHub Actions workflow can build one for download.
+Windows users can run from source with Python and FFmpeg, or build the guided installer using [the packaging instructions](docs/DEVELOPMENT.md#windows-installer). The installer bundles the Python application and FFmpeg. A successful [Windows installer workflow](https://github.com/Tabish-B/AudioBridge/actions/workflows/windows-installer.yml) provides a downloadable setup artifact.
 
 ## Start with a recording
 

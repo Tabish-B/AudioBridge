@@ -57,6 +57,9 @@ Get-ChildItem -Path $FfmpegDirectory -Filter "*.dll" -File | ForEach-Object {
 & $python @pyinstallerArgs
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed to package AudioBridge." }
 
+& $python (Join-Path $PSScriptRoot "collect-notices.py") $distDirectory (Join-Path $FfmpegDirectory "ffmpeg.exe")
+if ($LASTEXITCODE -ne 0) { throw "Could not collect third-party license notices." }
+
 $env:AUDIOBRIDGE_VERSION = $version
 $env:AUDIOBRIDGE_REPO_DIR = $repoRoot
 $env:AUDIOBRIDGE_DIST_DIR = $distDirectory
