@@ -69,6 +69,30 @@ def mel_filterbank(rate, settings):
     return filters, points[1:-1]
 
 
+def spectral_row_at_fraction(view, axis, settings, fraction, rate):
+    """Map a top-to-bottom plot position to the feature row actually displayed."""
+    axis = np.asarray(axis)
+    if axis.ndim != 1 or not len(axis):
+        raise ValueError("The spectral feature axis is empty.")
+    fraction = float(np.clip(fraction, 0, 1))
+    if view in ("MFCC", "Mel spectrogram"):
+        return int(round((1 - fraction) * (len(axis) - 1)))
+    if view != "Spectrogram":
+        raise ValueError(f"Unsupported spectral view: {view}")
+
+    high = settings.frequency_max or rate / 2
+    if settings.frequency_scale == "Logarithmic":
+        positive = axis[axis > 0]
+        low = max(settings.frequency_min, float(positive.min())) if len(positive) else 0
+        target = high * (low / high) ** fraction
+        distances = np.abs(np.log(np.maximum(axis, low)) - np.log(target))
+    else:
+        low = settings.frequency_min
+        target = high - fraction * (high - low)
+        distances = np.abs(axis - target)
+    return int(np.argmin(distances))
+
+
 class SpectralAccumulator:
     """Keep a bounded time summary while preserving STFT overlap across blocks."""
 

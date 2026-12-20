@@ -48,7 +48,7 @@ class EditorPanel(QFrame):
         self.file_properties.setWordWrap(True)
         box.addWidget(self.file_properties)
         self.open_editor = button("Advanced editor →", self.open_editor_requested.emit, "quiet")
-        box.addWidget(self.open_editor)
+        self.preview_header.addWidget(self.open_editor)
         self.view_toolbar = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self.view = QComboBox()
         self.view.addItems(["Waveform", "Spectrogram", "Mel spectrogram", "MFCC"])

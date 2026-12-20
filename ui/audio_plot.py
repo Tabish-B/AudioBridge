@@ -5,6 +5,8 @@ from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from converter.spectral import spectral_row_at_fraction
+
 from .widgets import clock
 
 
@@ -53,21 +55,25 @@ class AudioPlot(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor("#101612"))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QColor("#304037"))
+        painter.setBrush(QColor("#141c18"))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         area = self.rect().adjusted(48 if self.view != "Waveform" else 12, 12, -12, -26)
-        painter.setPen(QColor("#223427"))
+        painter.setPen(QColor("#29392e"))
         for i in range(1, 8):
             x = area.left() + area.width() * i / 8
             painter.drawLine(QLineF(x, area.top(), x, area.bottom()))
         if self.preview is None:
-            painter.setPen(QColor("#94a29c"))
+            painter.setPen(QColor("#a1b1a8"))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.message)
             return
         duration = self.preview["seconds"]
         span = max(0.001, self.visible_seconds())
         start = min(self.offset, max(0, duration - span))
         if self.view != "Waveform" and self.spectral_loading:
-            painter.setPen(QColor("#94a29c"))
+            painter.setPen(QColor("#a1b1a8"))
             painter.drawText(
                 self.rect(), Qt.AlignmentFlag.AlignCenter, "Computing " + self.view.lower() + "…"
             )
@@ -80,7 +86,7 @@ class AudioPlot(QWidget):
                 self.image.height(),
             )
             painter.drawImage(QRectF(area), self.image, source)
-            painter.setPen(QColor("#94a29c"))
+            painter.setPen(QColor("#a1b1a8"))
             ticks = self.preview.get(
                 "frequency_ticks", [0, self.preview["rate"] / 4, self.preview["rate"] / 2]
             )
@@ -128,7 +134,7 @@ class AudioPlot(QWidget):
                     area.left(), area.top() + channel * lane_height, area.width(), lane_height
                 )
                 middle, scale = lane.center().y(), lane.height() / 2
-                painter.setPen(QPen(QColor("#b8f59a" if channel == 0 else "#79b5c5"), 1))
+                painter.setPen(QPen(QColor("#b6f395" if channel == 0 else "#79b5c5"), 1))
                 lines = [
                     QLineF(
                         area.left() + i * area.width() / max(1, len(channel_low) - 1),
@@ -157,7 +163,7 @@ class AudioPlot(QWidget):
                 painter.fillRect(
                     QRectF(left, area.top(), right - left, area.height()), QColor(184, 245, 154, 55)
                 )
-                painter.setPen(QPen(QColor("#b8f59a"), 2))
+                painter.setPen(QPen(QColor("#b6f395"), 2))
                 for x in (left, right):
                     painter.drawLine(QLineF(x, area.top(), x, area.bottom()))
         current = self.position / 1000
@@ -165,7 +171,7 @@ class AudioPlot(QWidget):
             x = area.left() + (current - start) / span * area.width()
             painter.setPen(QPen(QColor("#eff4ef"), 1))
             painter.drawLine(QLineF(x, area.top(), x, area.bottom()))
-        painter.setPen(QColor("#94a29c"))
+        painter.setPen(QColor("#a1b1a8"))
         painter.drawText(area.left(), self.height() - 7, clock(start * 1000))
         end = clock((start + span) * 1000)
         painter.drawText(
@@ -211,25 +217,13 @@ class AudioPlot(QWidget):
         axis = np.asarray(self.preview["feature_axis"])
         features = self.preview["features"]
         fraction = (y - top) / max(1, bottom - top)
-        if self.view == "MFCC":
-            target = (1 - fraction) * (len(axis) - 1)
-            row = int(np.clip(round(target), 0, len(axis) - 1))
-        else:
-            settings = self.preview["spectral_settings"]
-            logarithmic = self.view == "Spectrogram" and settings.frequency_scale == "Logarithmic"
-            low = (
-                max(settings.frequency_min, axis[axis > 0].min())
-                if logarithmic and np.any(axis > 0)
-                else settings.frequency_min
-            )
-            high = settings.frequency_max or self.preview["rate"] / 2
-            if logarithmic:
-                target = high * (low / high) ** fraction
-                distances = np.abs(np.log(np.maximum(axis, low)) - np.log(target))
-            else:
-                target = high - fraction * (high - low)
-                distances = np.abs(axis - target)
-            row = int(np.argmin(distances))
+        row = spectral_row_at_fraction(
+            self.view,
+            axis,
+            self.preview["spectral_settings"],
+            fraction,
+            self.preview["rate"],
+        )
         column = int(np.clip(time / duration * features.shape[1], 0, features.shape[1] - 1))
         self.spectral_cursor.emit(time, float(axis[row]), float(features[row, column]))
 

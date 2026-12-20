@@ -73,7 +73,15 @@ class StudioTests(unittest.TestCase):
         w = self.window
         titles = [item.text() for item in w.nav_buttons]
         self.assertEqual(
-            titles, ["Conversion studio", "Audio editor", "Signal checks", "IPA alignment"]
+            titles,
+            [
+                "Conversion studio",
+                "Audio editor",
+                "Signal checks",
+                "IPA alignment",
+                "IPA converter · trial",
+                "ELAN statistics",
+            ],
         )
         w._set_page(3)
         self.assertEqual(w.pages.currentIndex(), 3)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.2.0
+
+- Added an experimental Devanagari-to-IPA workspace with manual review, dialect dictionaries, and ELAN export.
+- Added folder-level ELAN statistics with tier classification, overlap-aware durations, and CSV export.
+- Refreshed navigation, shared controls, audio plots, and research workspace layouts.
+- Corrected Mel spectrogram hover values to follow the displayed bands.
+
 ## 4.1.1 — 2026-12-15
 
 - Corrected the project name in Windows installer metadata and the license notice.

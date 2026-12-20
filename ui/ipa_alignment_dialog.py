@@ -2,20 +2,20 @@
 
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
     QVBoxLayout,
+    QWidget,
 )
 
 from converter.eaf_alignment import (
@@ -27,11 +27,11 @@ from converter.eaf_alignment import (
 )
 
 
-class IPAAlignmentDialog(QDialog):
+class IPAAlignmentDialog(QWidget):
+    closed = Signal()
+
     def __init__(self, path, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Create a time-linked IPA tier")
-        self.resize(1050, 760)
         self.source_path = Path(path)
         self.tree, self.root, self.tiers = read_timed_tiers(path)
         if not self.tiers:
@@ -107,7 +107,7 @@ class IPAAlignmentDialog(QDialog):
         self.save_button.setEnabled(False)
         actions.addWidget(self.save_button)
         close = QPushButton("Close")
-        close.clicked.connect(self.reject)
+        close.clicked.connect(self.closed.emit)
         actions.addWidget(close)
         layout.addLayout(actions)
 
@@ -135,7 +135,7 @@ class IPAAlignmentDialog(QDialog):
             source = self._selected_tier()["annotations"]
             blocks = split_ipa_by_reference(self.ipa_input.toPlainText(), source)
         except (ValueError, IndexError) as exc:
-            QMessageBox.warning(self, "Cannot distribute IPA", str(exc))
+            self.status.setText(str(exc))
             return
         self.table.setRowCount(len(source))
         for row, (annotation, block) in enumerate(zip(source, blocks)):
@@ -158,9 +158,7 @@ class IPAAlignmentDialog(QDialog):
 
     def _save(self):
         if self.table.rowCount() != len(self._selected_tier()["annotations"]):
-            QMessageBox.information(
-                self, "Preview the alignment", "Distribute IPA into blocks before saving."
-            )
+            self.status.setText("Distribute IPA into blocks before saving.")
             return
         blocks = [
             self.table.item(row, 2).text() if self.table.item(row, 2) else ""
@@ -168,7 +166,7 @@ class IPAAlignmentDialog(QDialog):
         ]
         tier_name = self.tier_name.text().strip()
         if not tier_name:
-            QMessageBox.warning(self, "Tier name required", "Enter a name for the IPA tier.")
+            self.status.setText("Enter a name for the IPA tier.")
             return
         try:
             tree, root, tiers = read_timed_tiers(self.source_path)
@@ -182,7 +180,7 @@ class IPAAlignmentDialog(QDialog):
                 self.tier_placement.currentData(),
             )
         except (ValueError, StopIteration) as exc:
-            QMessageBox.warning(self, "Cannot create IPA tier", str(exc))
+            self.status.setText(str(exc) or "Cannot create IPA tier.")
             return
         suggested = self.source_path.with_name(self.source_path.stem + "_IPA.eaf")
         path, _ = QFileDialog.getSaveFileName(
@@ -196,7 +194,7 @@ class IPAAlignmentDialog(QDialog):
         try:
             save_eaf(tree, destination)
         except (OSError, FileExistsError) as exc:
-            QMessageBox.warning(self, "Could not save ELAN file", str(exc))
+            self.status.setText(str(exc))
             return
         self.status.setText(f"Saved {destination.name}. The source EAF was not changed.")
         self.save_button.setEnabled(False)

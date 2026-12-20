@@ -7,7 +7,13 @@ import numpy as np
 from scipy.fft import dct
 from scipy.signal import spectrogram
 
-from converter.spectral import SpectralAccumulator, SpectralSettings, mel_filterbank, spectral_image
+from converter.spectral import (
+    SpectralAccumulator,
+    SpectralSettings,
+    mel_filterbank,
+    spectral_image,
+    spectral_row_at_fraction,
+)
 
 
 class SpectralTests(unittest.TestCase):
@@ -88,6 +94,17 @@ class SpectralTests(unittest.TestCase):
         self.assertGreater(log_ticks[0], 0)
         self.assertFalse(np.array_equal(linear, logarithmic))
         self.assertFalse(np.array_equal(linear, narrow))
+
+    def test_mel_hover_rows_follow_the_displayed_mel_bands(self):
+        settings = replace(self.settings, mode="Mel spectrogram", mel_bands=40)
+        _, mel_centers = mel_filterbank(self.rate, settings)
+        row = 13
+        fraction = 1 - row / (len(mel_centers) - 1)
+
+        self.assertEqual(
+            spectral_row_at_fraction("Mel spectrogram", mel_centers, settings, fraction, self.rate),
+            row,
+        )
 
     def test_invalid_settings_and_empty_mel_bands_are_rejected(self):
         for settings in [

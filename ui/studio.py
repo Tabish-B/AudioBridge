@@ -159,7 +159,7 @@ class AudioBridgeGUI(QMainWindow):
         shell.setSpacing(0)
         self.sidebar = QFrame()
         self.sidebar.setObjectName("sidebar")
-        self.sidebar.setFixedWidth(205)
+        self.sidebar.setFixedWidth(218)
         nav = QVBoxLayout(self.sidebar)
         nav.setContentsMargins(18, 26, 18, 22)
         brand = QHBoxLayout()
@@ -177,13 +177,19 @@ class AudioBridgeGUI(QMainWindow):
         nav.addLayout(brand)
         nav.addWidget(label(f"VERSION {__version__}", "eyebrow"))
         nav.addSpacing(24)
+        nav.addWidget(label("WORKSPACE", "eyebrow"))
         self.nav_buttons = []
         for index, title, icon_name in [
             (0, "Conversion studio", "convert"),
             (2, "Audio editor", "waveform"),
             (1, "Signal checks", "checks"),
             (3, "IPA alignment", "ipa"),
+            (4, "IPA converter · trial", "trial"),
+            (5, "ELAN statistics", "stats"),
         ]:
+            if index == 3:
+                nav.addSpacing(16)
+                nav.addWidget(label("RESEARCH", "eyebrow"))
             item = button(
                 title,
                 lambda checked=False, page=index: self._set_page(page),
@@ -196,13 +202,11 @@ class AudioBridgeGUI(QMainWindow):
             nav.addWidget(item)
             self.nav_buttons.append(item)
         nav.addStretch()
-        help_button = button("Help & shortcuts", self._show_help, "nav")
+        help_button = button("Help && shortcuts", self._show_help, "nav")
         help_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-help.svg")))
         help_button.setIconSize(QSize(18, 18))
         nav.addWidget(help_button)
-        privacy = label(
-            "Your audio. Your device.\n\nProcessed locally.\nOriginal files stay intact.", "muted"
-        )
+        privacy = label("Local processing\nOriginal files preserved", "muted")
         privacy.setWordWrap(True)
         nav.addWidget(privacy)
         shell.addWidget(self.sidebar)
@@ -212,13 +216,20 @@ class AudioBridgeGUI(QMainWindow):
         self.studio_content = QWidget()
         self.studio_content.setObjectName("workspace")
         workspace = QVBoxLayout(self.studio_content)
-        workspace.setContentsMargins(22, 22, 22, 22)
-        workspace.setSpacing(14)
+        workspace.setContentsMargins(26, 22, 26, 24)
+        workspace.setSpacing(12)
         studio_scroll.setWidget(self.studio_content)
         self.pages.addWidget(studio_scroll)
         self.page_picker = QComboBox()
         self.page_picker.addItems(
-            ["Conversion studio", "Signal checks", "Audio editor", "IPA alignment"]
+            [
+                "Conversion studio",
+                "Signal checks",
+                "Audio editor",
+                "IPA alignment",
+                "IPA converter · trial",
+                "ELAN statistics",
+            ]
         )
         self.page_picker.currentIndexChanged.connect(self._set_page)
         # The compact page picker stays outside the scrolling pages.
@@ -229,7 +240,7 @@ class AudioBridgeGUI(QMainWindow):
         mobile_layout.addWidget(self.pages, 1)
         shell.addWidget(mobile_host, 1)
         top = QHBoxLayout()
-        top.addWidget(label(f"AudioBridge {__version__}", "muted"))
+        top.addWidget(label("AUDIO WORKSPACE", "eyebrow"))
         top.addStretch()
         top.addWidget(label("●  Local engine ready", "badge"))
         workspace.addLayout(top)
@@ -264,7 +275,6 @@ class AudioBridgeGUI(QMainWindow):
         box.addLayout(self.upload_row)
         center.addWidget(upload)
         queue_card, box = card()
-        queue_card.setFixedHeight(166)
         self.import_notice = label("", "notice")
         self.import_notice.setWordWrap(True)
         self.import_notice.hide()
@@ -283,8 +293,7 @@ class AudioBridgeGUI(QMainWindow):
         self.queue_header.addLayout(queue_actions)
         box.addLayout(self.queue_header)
         self.table = FileQueue()
-        self.table.setMinimumHeight(60)
-        self.table.setMaximumHeight(84)
+        self.table.fit_rows()
         self.table.itemSelectionChanged.connect(self._on_select)
         box.addWidget(self.table)
         center.addWidget(queue_card)
@@ -335,7 +344,6 @@ class AudioBridgeGUI(QMainWindow):
         note = label("Original files are always preserved.", "muted")
         note.setWordWrap(True)
         settings.addWidget(note)
-        settings.addStretch()
         footer, layout = card("footer")
         self.status = label("●  Ready when you are", "heading")
         self.status.setWordWrap(True)
@@ -345,7 +353,7 @@ class AudioBridgeGUI(QMainWindow):
         self.progress.setValue(0)
         self.progress.setTextVisible(False)
         layout.addWidget(self.progress)
-        self.footer_actions = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self.footer_actions = QBoxLayout(QBoxLayout.Direction.TopToBottom)
         self.output_summary = label("", "muted")
         self.output_summary.setWordWrap(True)
         self.footer_actions.addWidget(self.output_summary, 1)
@@ -354,7 +362,9 @@ class AudioBridgeGUI(QMainWindow):
         self.convert_button.setEnabled(False)
         self.footer_actions.addWidget(self.convert_button)
         layout.addLayout(self.footer_actions)
-        workspace.addWidget(footer)
+        settings.addSpacing(8)
+        settings.addWidget(footer)
+        settings.addStretch()
         for combo in (self.rate, self.depth, self.channels):
             combo.currentTextChanged.connect(self._manual_settings)
         self.output_format.currentTextChanged.connect(self._format_changed)
@@ -366,6 +376,21 @@ class AudioBridgeGUI(QMainWindow):
         self.editor_feedback.setWordWrap(True)
         self.editor_page_layout.addWidget(self.editor_feedback)
         self._build_ipa_page()
+        from .elan_statistics_page import ELANStatisticsPage
+        from .ipa_trial_page import IPATrialPage
+
+        trial = self._research_page(
+            "IPA converter · trial",
+            "Generate and review IPA in the workspace. Unknown spellings require manual entry.",
+        )
+        self.ipa_trial = IPATrialPage()
+        trial.addWidget(self.ipa_trial, 1)
+        stats = self._research_page(
+            "ELAN statistics",
+            "Measure annotation coverage across a folder of EAF files.",
+        )
+        self.elan_statistics = ELANStatisticsPage()
+        stats.addWidget(self.elan_statistics, 1)
         self._update_summary()
         self._set_page(0)
         self._apply_responsive()
@@ -397,6 +422,8 @@ class AudioBridgeGUI(QMainWindow):
         panel.region_controls.clear_requested.connect(self._clear_selection)
 
     def _set_page(self, index):
+        if index != 4 and hasattr(self, "ipa_trial") and self.ipa_trial.review:
+            self.ipa_trial.review.stop_playback()
         self.pages.setCurrentIndex(index)
         self.page_picker.blockSignals(True)
         self.page_picker.setCurrentIndex(index)
@@ -435,7 +462,6 @@ class AudioBridgeGUI(QMainWindow):
             self.upload_row,
             self.editor.transport,
             self.editor.view_toolbar,
-            self.footer_actions,
             self.queue_header,
             self.editor.preview_header,
         ):
@@ -447,8 +473,11 @@ class AudioBridgeGUI(QMainWindow):
         content = QWidget()
         content.setObjectName("workspace")
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(22, 22, 22, 22)
-        layout.setSpacing(14)
+        layout.setContentsMargins(26, 24, 26, 24)
+        layout.setSpacing(12)
+        layout.addWidget(
+            label("RESEARCH WORKSPACE" if title != "Audio editor" else "AUDIO WORKSPACE", "eyebrow")
+        )
         layout.addWidget(label(title, "title"))
         note = label(description, "muted")
         note.setWordWrap(True)
@@ -462,39 +491,49 @@ class AudioBridgeGUI(QMainWindow):
             "Signal checks",
             "Measure the selected recording or scan the whole queue. Level flags are not speech detection or an ASR quality score.",
         )
+        controls_card, controls = card()
+        controls.addWidget(label("Check scope", "heading"))
+        audit.addWidget(controls_card)
         self.audit_status = label(
             "Choose a recording or scan the queue for level and silence checks.", "muted"
         )
         self.audit_status.setWordWrap(True)
-        audit.addWidget(self.audit_status)
+        controls.addWidget(self.audit_status)
         self.audit_scope = QComboBox()
         self.audit_scope.addItems(["Selected recording", "Entire queue"])
-        audit.addWidget(self.audit_scope)
+        controls.addWidget(self.audit_scope)
         self.audit_button = button("Run signal checks", self._audit, "primary")
         self.audit_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "nav-checks.svg")))
-        audit.addWidget(self.audit_button)
+        actions = QHBoxLayout()
+        actions.addWidget(self.audit_button)
         self.audit_export = button("Export results CSV", self._export_audit)
         self.audit_export.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-export.svg")))
         self.audit_export.setEnabled(False)
-        audit.addWidget(self.audit_export)
+        actions.addWidget(self.audit_export)
+        actions.addStretch()
+        controls.addLayout(actions)
+        results_card, results = card()
+        results.addWidget(label("Check results", "heading"))
+        audit.addWidget(results_card, 1)
         self.audit_text = QTextEdit()
         self.audit_text.setReadOnly(True)
         self.audit_text.setMinimumHeight(240)
-        audit.addWidget(self.audit_text, 1)
+        results.addWidget(self.audit_text, 1)
 
     def _build_ipa_page(self):
         layout = self._research_page(
             "IPA alignment",
-            "Use a timed ELAN transcription to distribute a complete IPA transcription into matching time-linked blocks.",
+            "Distribute an existing IPA transcription across timed ELAN blocks.",
         )
         instructions, content = card()
         content.addWidget(label("How it works", "heading"))
         detail = label(
-            "Choose an EAF file and its timed Devanagari tier. Paste the full IPA transcription. AudioBridge proposes block boundaries from the source word counts; review and edit every IPA block before saving a new EAF. The original file stays unchanged.",
+            "Distribute an existing IPA transcription across timed blocks and review the proposed boundaries. Use IPA converter · trial to generate IPA from Devanagari.",
             "muted",
         )
         detail.setWordWrap(True)
         content.addWidget(detail)
+        self.ipa_instructions = instructions
         layout.addWidget(instructions)
         self.ipa_alignment_status = label("No ELAN file selected.", "muted")
         self.ipa_alignment_status.setWordWrap(True)
@@ -503,7 +542,12 @@ class AudioBridgeGUI(QMainWindow):
             "  Open ELAN file and add IPA tier…", self._open_ipa_alignment, "primary"
         )
         self.ipa_alignment_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "nav-ipa.svg")))
-        layout.addWidget(self.ipa_alignment_button)
+        action_row = QHBoxLayout()
+        action_row.addWidget(self.ipa_alignment_button)
+        action_row.addStretch()
+        layout.addLayout(action_row)
+        self.ipa_page_layout = layout
+        self.ipa_panel = None
         layout.addStretch()
 
     def _audit(self):
@@ -549,11 +593,23 @@ class AudioBridgeGUI(QMainWindow):
         try:
             from .ipa_alignment_dialog import IPAAlignmentDialog
 
-            dialog = IPAAlignmentDialog(path, self)
+            panel = IPAAlignmentDialog(path, self)
         except (OSError, ValueError, ET.ParseError) as exc:
-            QMessageBox.warning(self, "Could not read ELAN file", str(exc))
+            self.ipa_alignment_status.setText(str(exc))
             return
-        dialog.exec()
+        self.ipa_panel = panel
+        panel.closed.connect(self._close_ipa_alignment)
+        for widget in (self.ipa_instructions, self.ipa_alignment_status, self.ipa_alignment_button):
+            widget.hide()
+        self.ipa_page_layout.insertWidget(self.ipa_page_layout.count() - 1, panel, 1)
+
+    def _close_ipa_alignment(self):
+        if self.ipa_panel:
+            self.ipa_page_layout.removeWidget(self.ipa_panel)
+            self.ipa_panel.deleteLater()
+            self.ipa_panel = None
+        for widget in (self.ipa_instructions, self.ipa_alignment_status, self.ipa_alignment_button):
+            widget.show()
 
     def _finish_audit(self, result):
         self.audit_busy = False
@@ -617,7 +673,7 @@ class AudioBridgeGUI(QMainWindow):
 
     def _combo(self, layout, title, values, index=0):
         layout.addSpacing(4)
-        layout.addWidget(label(title))
+        layout.addWidget(label(title, "fieldLabel"))
         combo = QComboBox()
         combo.addItems(values)
         combo.setCurrentIndex(index)

@@ -70,3 +70,38 @@ After conversion, the footer lists the verified output codec, sample rate, and c
 Open **IPA alignment** from the sidebar, choose **Open ELAN file and add IPA tier**, then select an `.eaf` file. Select a timed source tier and use **Copy all source text** to copy its annotation text as one space-separated transcription. Paste the complete IPA transcription, distribute it into proposed blocks, and review each block before saving. AudioBridge splits IPA words proportionally to the word counts in each source annotation. If the word counts differ, it flags that the proposed boundaries may need correction.
 
 The output is saved as a new EAF. Choose whether the IPA tier appears immediately after the selected source tier (the default) or at the end of the tier list. Its IPA tier is a one-to-one symbolic association child of the selected source tier, so each IPA block inherits the corresponding source annotation's time interval. Existing tiers and timing are retained. This is a segmentation aid: the automatic word-based split is a proposal and must be checked by the researcher. It does not acoustically align individual IPA words within each Devanagari interval.
+
+## Convert Devanagari to IPA
+
+Open **IPA converter · trial** for plain text or an ELAN file. Choose **Standard Hindi** for broad Hindi predictions or **Custom dialect** for your own pronunciation entries. Generate the review table. Flagged items have an empty IPA field, a reason, and a suggested pronunciation when available. Enter the correct IPA and check **Reviewed** after checking each word. Unknown words, unusual spelling sequences, other scripts and numbers are flagged for manual review. Save selected pronunciations to the local dictionary to reuse them. Copy or export the reviewed text, or export a JSON review report from the review dialog.
+
+For ELAN, use **Open ELAN file** in the trial page and select its timed source tier, then choose **Review IPA in workspace**. Select a word and use **Listen to block** to open the corresponding recording and hear that interval. Reviewed words are assembled within their original source blocks. Save a new EAF using the existing tier placement options.
+
+The dictionary lives at `~/.audiobridge/pronunciations.json`. **Edit dictionary** opens its JSON, which can be backed up or transferred between computers. The default profiles are `Standard Hindi` and `Custom dialect`. Use **New dialect profile** to keep separate dictionaries for different dialects. Each word maps to a list of IPA strings. Multiple alternatives require review. Optional `_mappings` override consonant or nukta mappings for a profile, for example
+
+```json
+{
+  "Custom dialect": {"पानी": ["paːniː"]},
+  "_mappings": {"Custom dialect": {"nukta": {"क": "q"}}}
+}
+```
+
+The Hindi profile uses a small reference list and heuristic schwa deletion. Its predictions have not been validated on a representative corpus. Unknown words and unsupported symbols require review. Custom mappings use the same Hindi schwa heuristics, so use dictionary entries for dialect-specific exceptions. Text alone cannot establish a speaker's exact pronunciation. Non-Devanagari text and punctuation are retained as entered. No acoustic alignment or automatic dialect identification is performed.
+
+### Evaluate pronunciation accuracy
+
+Prepare held-out expert transcriptions and predictions using the same phoneme tokenization. Each line of a JSONL file should contain a profile and two arrays of phoneme tokens, for example
+
+```json
+{"profile":"Standard Hindi","reference":["p","aː","n","iː"],"prediction":["p","aː","n","iː"]}
+```
+
+Run `python tools/evaluate_ipa.py evaluation.jsonl` to obtain phoneme error rate (PER) per profile. Keep multi-character phonemes such as `kʰ` together. Use recordings or speakers excluded from dictionary development when measuring generalization. This script compares supplied tokens and does not infer phoneme boundaries.
+
+The tool cannot reliably identify dialect pronunciations from standard-looking spellings. For dialect work, select the relevant custom profile and verify against the recording. A saved pronunciation applies to every matching spelling in that profile, so review context-dependent variants separately.
+
+## ELAN folder statistics
+
+Open **ELAN statistics**, choose a folder, and scan. Subfolders are included by default. Assign each exact tier ID to Orthographic, IPA, Nonstandard Devanagari, or Ignore, then calculate. Suggested categories come from tier names and should be checked. Assignments apply to the same tier ID across the folder.
+
+Covered time is the union of nonempty annotation intervals within each category and file. Summed time adds each annotation duration, including overlaps. Totals add the per-file measurements. Tier counts are file-tier instances. Reference annotations inherit their nearest timed ancestor's interval, so symbolic subdivisions can share the same time span. The timeline end is the greatest resolved annotation end, not the media duration. Unresolved times and unreadable files are reported. Export CSV for per-file counts and durations in milliseconds.

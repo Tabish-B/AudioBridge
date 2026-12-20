@@ -1,6 +1,7 @@
 """Small shared widgets for the desktop workspace."""
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -51,8 +52,23 @@ class FileQueue(QListWidget):
     def __init__(self):
         super().__init__()
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.setMinimumHeight(60)
-        self.setMaximumHeight(100)
+        self.model().rowsInserted.connect(self.fit_rows)
+        self.model().rowsRemoved.connect(self.fit_rows)
+        self.model().modelReset.connect(self.fit_rows)
+        self.fit_rows()
+
+    def fit_rows(self, *_):
+        self.setFixedHeight(min(180, max(54, self.count() * 38 + 8)))
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.count() == 0:
+            painter = QPainter(self.viewport())
+            painter.setPen(QColor("#a1b1a8"))
+            painter.drawText(
+                self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, "No recordings in queue"
+            )
+            painter.end()
 
     def add_file(self, path):
         item = QListWidgetItem()
@@ -61,7 +77,7 @@ class FileQueue(QListWidget):
         self.addItem(item)
         row = QWidget()
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setContentsMargins(10, 6, 10, 6)
         name = label(path.name)
         name.setToolTip(str(path))
         name.setMinimumWidth(0)
