@@ -307,9 +307,16 @@ def _logos(credits):
 
 def _credit_lines(credits):
     return [
-        credits["project"],
-        f"Funded by {credits['funder']}",
-        f"PI: {credits['pi']}   |   PA: {credits['pa']}   |   JRF: {credits['jrf']}",
+        [(credits["project"], True)],
+        [(f"Funded by {credits['funder']}", False)],
+        [
+            ("PI: ", False),
+            (credits["pi"], True),
+            ("   |   PA: ", False),
+            (credits["pa"], True),
+            ("   |   JRF: ", False),
+            (credits["jrf"], True),
+        ],
     ]
 
 
@@ -490,9 +497,11 @@ def write_docx(path, sample, sections, credits, watermark=True):
     for line in _credit_lines(credits):
         p = doc.add_paragraph()
         compact(p)
-        run = p.add_run(line)
-        run.font.size = Pt(10)
-        run.font.color.rgb = RGBColor.from_string("45584E")
+        for text, bold in line:
+            run = p.add_run(text)
+            run.bold = bold
+            run.font.size = Pt(10)
+            run.font.color.rgb = RGBColor.from_string("45584E")
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(18)
     p.paragraph_format.space_after = Pt(6)
@@ -706,7 +715,8 @@ def write_pdf(path, sample, sections, credits, watermark=True):
         "<b>Supplementary Preservation Transcription (SPT)</b></p>"
     ]
     for line in _credit_lines(credits):
-        parts.append(f'<p style="margin:2px 0; color:#45584e; font-size:10pt">{escape(line)}</p>')
+        content = "".join(f"<b>{escape(text)}</b>" if bold else escape(text) for text, bold in line)
+        parts.append(f'<p style="margin:2px 0; color:#45584e; font-size:10pt">{content}</p>')
     parts.append('<p style="margin:0; font-size:12pt">&nbsp;</p>')
     parts.append(
         '<table width="100%" border="1" cellspacing="0" cellpadding="5"><tr>'
