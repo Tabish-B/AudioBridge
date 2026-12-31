@@ -344,9 +344,23 @@ def _png_data(image):
     return bytes(buffer.data())
 
 
-def _watermark_image(credits):
+def _faded_image(source, opacity):
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QImage, QPainter
+
+    if source.isNull():
+        return source
+    image = QImage(source.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.setOpacity(opacity)
+    painter.drawImage(0, 0, source)
+    painter.end()
+    return image
+
+
+def _watermark_image(credits):
+    from PySide6.QtCore import Qt
 
     source = _logo_image(_logos(credits)[0])
     if source.isNull():
@@ -354,13 +368,7 @@ def _watermark_image(credits):
     source = source.scaled(
         400, 400, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
     )
-    image = QImage(source.size(), QImage.Format.Format_ARGB32_Premultiplied)
-    image.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(image)
-    painter.setOpacity(0.11)
-    painter.drawImage(0, 0, source)
-    painter.end()
-    return image
+    return _faded_image(source, 0.16)
 
 
 def _docx_watermark(section, credits):
@@ -456,7 +464,7 @@ def write_docx(path, sample, sections, credits, watermark=True):
         paragraph.paragraph_format.line_spacing = 1.1
 
     def picture(paragraph, logo, width, height):
-        image = _logo_image(logo)
+        image = _faded_image(_logo_image(logo), 0.78)
         if not image.isNull():
             scale = min(width / image.width(), height / image.height())
             paragraph.add_run().add_picture(
@@ -688,7 +696,7 @@ def write_pdf(path, sample, sections, credits, watermark=True):
     escape = html.escape
     use_nirmala = any(name.casefold() == "nirmala ui" for name in QFontDatabase.families())
 
-    logos = [_logo_image(logo) for logo in _logos(credits)]
+    logos = [_faded_image(_logo_image(logo), 0.78) for logo in _logos(credits)]
     parts = [
         '<p style="text-align:center; margin:4px 0; color:#214d3d; font-size:14pt">'
         f"<b>{escape(credits['institution'])}</b></p>"
