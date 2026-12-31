@@ -483,7 +483,7 @@ def write_docx(path, sample, sections, credits, watermark=True):
     p = doc.add_paragraph()
     run = p.add_run("Supplementary Preservation Transcription (SPT)")
     run.bold = True
-    run.font.size = Pt(18)
+    run.font.size = Pt(20)
     run.font.color.rgb = RGBColor.from_string("214D3D")
     compact(p)
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -494,7 +494,7 @@ def write_docx(path, sample, sections, credits, watermark=True):
         run.font.size = Pt(10)
         run.font.color.rgb = RGBColor.from_string("45584E")
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_before = Pt(18)
     p.paragraph_format.space_after = Pt(6)
     p.paragraph_format.line_spacing = 1.1
     p.paragraph_format.keep_with_next = True
@@ -533,6 +533,8 @@ def write_docx(path, sample, sections, credits, watermark=True):
 
     for title, content, column_count in sections:
         p = doc.add_paragraph()
+        if title == "IPA":
+            p.paragraph_format.page_break_before = True
         p.paragraph_format.space_before = Pt(12)
         p.paragraph_format.space_after = Pt(5)
         p.paragraph_format.keep_with_next = True
@@ -700,11 +702,12 @@ def write_pdf(path, sample, sections, credits, watermark=True):
     parts = [
         '<p style="text-align:center; margin:4px 0; color:#214d3d; font-size:14pt">'
         f"<b>{escape(credits['institution'])}</b></p>"
-        '<p style="text-align:center; margin:4px 0; color:#316a53; font-size:18pt">'
+        '<p style="text-align:center; margin:4px 0; color:#214d3d; font-size:20pt; font-weight:700">'
         "<b>Supplementary Preservation Transcription (SPT)</b></p>"
     ]
     for line in _credit_lines(credits):
         parts.append(f'<p style="margin:2px 0; color:#45584e; font-size:10pt">{escape(line)}</p>')
+    parts.append('<p style="margin:0; font-size:12pt">&nbsp;</p>')
     parts.append(
         '<table width="100%" border="1" cellspacing="0" cellpadding="5"><tr>'
         '<td align="center" valign="middle" height="32">'
@@ -759,7 +762,15 @@ def write_pdf(path, sample, sections, credits, watermark=True):
             parts.append("</table>")
     doc.setHtml("".join(parts))
     # Mark speaker headings as table headers for multi-page dialogue exports.
-    from PySide6.QtGui import QTextTable
+    from PySide6.QtGui import QTextFormat, QTextTable
+
+    for title, _, _ in sections:
+        if title == "IPA":
+            cursor = doc.find("IPA")
+            if not cursor.isNull():
+                block_format = cursor.blockFormat()
+                block_format.setPageBreakPolicy(QTextFormat.PageBreakFlag.PageBreak_AlwaysBefore)
+                cursor.setBlockFormat(block_format)
 
     for frame in doc.rootFrame().childFrames():
         if isinstance(frame, QTextTable) and frame.rows() > 1 and frame.columns() == 2:
