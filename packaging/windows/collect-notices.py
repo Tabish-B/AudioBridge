@@ -17,6 +17,8 @@ RUNTIME_PACKAGES = (
     "PySide6-Essentials",
     "PySide6-Addons",
     "shiboken6",
+    "python-docx",
+    "lxml",
 )
 
 
@@ -46,7 +48,11 @@ def collect_notices(destination, ffmpeg):
     details = []
     for option in ("-version", "-L"):
         result = subprocess.run(
-            [str(ffmpeg), option], capture_output=True, text=True, encoding="utf-8", errors="replace"
+            [str(ffmpeg), option],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         if result.returncode:
             raise RuntimeError(f"FFmpeg {option} failed with exit code {result.returncode}")
@@ -54,8 +60,7 @@ def collect_notices(destination, ffmpeg):
     (destination / "FFmpeg-build.txt").write_text(
         "FFmpeg build information and license\n"
         "Source and licensing information: https://ffmpeg.org/legal.html\n"
-        "Windows CI build provider: https://www.gyan.dev/ffmpeg/builds/\n\n"
-        + "\n".join(details),
+        "Windows CI build provider: https://www.gyan.dev/ffmpeg/builds/\n\n" + "\n".join(details),
         encoding="utf-8",
     )
 

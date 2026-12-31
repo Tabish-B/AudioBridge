@@ -100,6 +100,14 @@ Run `python tools/evaluate_ipa.py evaluation.jsonl` to obtain phoneme error rate
 
 The tool cannot reliably identify dialect pronunciations from standard-looking spellings. For dialect work, select the relevant custom profile and verify against the recording. A saved pronunciation applies to every matching spelling in that profile, so review context-dependent variants separately.
 
+## Supplementary Preservation Transcription
+
+Open **SPT export** from the sidebar. Select EAF files or a folder of EAF files, including subfolders. Choose monologue or dialogue and assign the standard Devanagari, IPA, and optional dialect-specific tiers. For dialogue, assign the tiers for P1 and P2 separately or select shared tiers with explicit `P1:` and `P2:` labels on every turn. Explicit speaker numbers in tier names, participant labels, or shared text can suggest the dialogue layout. Check the assignments; tier names must match across the batch.
+
+Use **Edit project details** to review the project credits and optionally replace the bundled logos. Choose DOCX, PDF, or both, select an output folder, and export. Each output uses the EAF filename without its extension. Existing files are never overwritten. The results table reports failures for individual samples.
+
+The standard transcription appears in spaced paragraphs, followed by the complete IPA section. Dialect entries appear in brackets alongside a uniquely matching standard spelling within the overlapping EAF block. Matching ignores nukta differences for placement only and retains both original spellings. Ambiguous matches go at the end of the overlapping block. Entries without an overlapping block go at the end of the transcription. Review these placements against the EAF. Dialogue uses left and right columns for P1 and P2, with turns ordered by EAF times. Timestamps are not printed. Standard text, dialect marks, and IPA use distinct colors. The source EAF remains unchanged. The optional danda setting adds editorial । marks to unpunctuated standard blocks. The optional IPA setting adds | at unmarked IPA block ends. In IPA, | denotes a minor prosodic group and ‖ a major group. Block boundaries may differ from prosodic boundaries, so review these marks before publication. Nirmala UI is used for Devanagari when installed, with bundled Noto Sans Devanagari as the fallback. IPA uses Noto Sans. Turn it off for a verbatim text export. The optional faint university watermark appears behind the text.
+
 ## ELAN folder statistics
 
 Open **ELAN statistics**, choose a folder, and scan. Subfolders are included by default. Assign each exact tier ID to Orthographic, IPA, Nonstandard Devanagari, or Ignore, then calculate. Suggested categories come from tier names and should be checked. Assignments apply to the same tier ID across the folder.

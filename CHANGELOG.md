@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.0
+
+- Added batch SPT export to DOCX and PDF with monologue and dialogue layouts.
+- Added project credits, footer logos, a university watermark, and a boxed sample identifier.
+- Added optional editorial Devanagari and IPA group marks, with explicit sentence punctuation used for major IPA boundaries.
+
 ## 4.2.0
 
 - Added an experimental Devanagari-to-IPA workspace with manual review, dialect dictionaries, and ELAN export.

@@ -5,7 +5,7 @@
 A local desktop workspace for preparing, inspecting, and editing research audio.
 Built with Python, Qt, NumPy, SciPy, and FFmpeg.
 
-**[V4 source release](https://github.com/Tabish-B/AudioBridge/releases/tag/v4.0.0)** · [User guide](docs/USER_GUIDE.md) · [Methods](docs/METHODS.md) · [Changelog](CHANGELOG.md)
+**[Windows installer and releases](https://github.com/Tabish-B/AudioBridge/releases)** · [User guide](docs/USER_GUIDE.md) · [Methods](docs/METHODS.md) · [Changelog](CHANGELOG.md)
 
 ![AudioBridge V4 audio editor](docs/editor.png)
 
@@ -17,6 +17,7 @@ Built with Python, Qt, NumPy, SciPy, and FFmpeg.
 | **Region editing** | Zoom, drag a selection, enter timestamps, listen to the selection, export a clip, or split at the cursor. |
 | **IPA converter · trial** | Review Hindi predictions and dialect pronunciations in the workspace, with local dictionaries and ELAN export. |
 | **ELAN statistics** | Measure orthographic, IPA, and nonstandard Devanagari annotation coverage across a folder of EAF files. |
+| **SPT export** | Export monologue or dialogue ELAN transcriptions as DOCX, PDF, or both, with project credits and optional editorial marks. |
 | **Conversion studio** | Batch-export WAV, FLAC, MP3, AIFF, or a supported original container. |
 | **Signal checks** | Review levels and quiet sections for one recording or scan the full queue; export a CSV report. |
 
@@ -46,6 +47,6 @@ The screenshots use generated test audio. Whole-file feature views are time summ
 
 ## License
 
-[MIT](LICENSE). Qt/PySide6 and FFmpeg retain their own licenses. macOS is the validated platform; the Windows installer build steps are in [Development](docs/DEVELOPMENT.md#windows-installer).
+[MIT](LICENSE). Qt/PySide6 and FFmpeg retain their own licenses. The bundled Noto fonts use the [SIL Open Font License](assets/spt/fonts/OFL.txt). macOS is the validated platform; the Windows installer build steps are in [Development](docs/DEVELOPMENT.md#windows-installer).
 
 Built by [Tabish Butt](https://github.com/Tabish-B).

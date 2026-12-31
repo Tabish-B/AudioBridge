@@ -186,6 +186,7 @@ class AudioBridgeGUI(QMainWindow):
             (3, "IPA alignment", "ipa"),
             (4, "IPA converter · trial", "trial"),
             (5, "ELAN statistics", "stats"),
+            (6, "SPT export", "spt"),
         ]:
             if index == 3:
                 nav.addSpacing(16)
@@ -229,6 +230,7 @@ class AudioBridgeGUI(QMainWindow):
                 "IPA alignment",
                 "IPA converter · trial",
                 "ELAN statistics",
+                "SPT export",
             ]
         )
         self.page_picker.currentIndexChanged.connect(self._set_page)
@@ -391,6 +393,14 @@ class AudioBridgeGUI(QMainWindow):
         )
         self.elan_statistics = ELANStatisticsPage()
         stats.addWidget(self.elan_statistics, 1)
+        from .spt_page import SPTPage
+
+        spt = self._research_page(
+            "Supplementary Preservation Transcription",
+            "Export selected ELAN tiers as one formatted document per sample.",
+        )
+        self.spt_page = SPTPage()
+        spt.addWidget(self.spt_page)
         self._update_summary()
         self._set_page(0)
         self._apply_responsive()

@@ -7,7 +7,7 @@ on:
       - "v*"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,6 +38,13 @@ jobs:
       - name: Build setup installer
         shell: pwsh
         run: .\packaging\windows\build-installer.ps1
+
+      - name: Test SPT exports on Windows
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          & .\.venv-win\Scripts\python.exe -m unittest discover -s tests -p test_spt.py -v
+          if ($LASTEXITCODE -ne 0) { throw "SPT tests failed." }
 
       - name: Install and smoke-test the app
         shell: pwsh
@@ -72,3 +79,15 @@ jobs:
           path: dist/installer/AudioBridge-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish release installer
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $installer = Get-ChildItem "dist\installer\AudioBridge-Setup-*.exe" -File | Select-Object -First 1
+          if (-not $installer) { throw "Installer not found." }
+          gh release create $env:GITHUB_REF_NAME $installer.FullName --verify-tag --title "AudioBridge $env:GITHUB_REF_NAME" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish the release." }

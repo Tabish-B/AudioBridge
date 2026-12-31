@@ -81,6 +81,7 @@ class StudioTests(unittest.TestCase):
                 "IPA alignment",
                 "IPA converter · trial",
                 "ELAN statistics",
+                "SPT export",
             ],
         )
         w._set_page(3)
