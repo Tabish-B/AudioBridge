@@ -14,7 +14,7 @@ if sys.platform == "darwin":
 
 import numpy as np
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
     QApplication,
@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -45,9 +44,16 @@ from version import __version__
 
 from .editor_panel import EditorPanel
 from .region_playback import RegionPlayback
-from .resources import ASSET_DIR, ROOT, application_icon, configure_application_font
+from .resources import (
+    ASSET_DIR,
+    ROOT,
+    application_icon,
+    configure_application_font,
+    interface_icon,
+    set_action_icon,
+)
 from .spectral_export import render_spectral_image
-from .widgets import FileQueue, button, card, clock, label
+from .widgets import FileQueue, InterfaceMark, button, card, clock, label
 
 
 class Events(QObject):
@@ -161,17 +167,12 @@ class AudioBridgeGUI(QMainWindow):
         self.sidebar.setObjectName("sidebar")
         self.sidebar.setFixedWidth(218)
         nav = QVBoxLayout(self.sidebar)
-        nav.setContentsMargins(18, 26, 18, 22)
+        nav.setContentsMargins(14, 25, 14, 22)
+        nav.setSpacing(6)
         brand = QHBoxLayout()
-        logo = QLabel()
-        logo.setPixmap(
-            QPixmap(str(ASSET_DIR / "audiobridge.png")).scaled(
-                33,
-                33,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+        logo = InterfaceMark(QIcon(str(ASSET_DIR / "audiobridge.png")), 38)
+        logo.setObjectName("brandMark")
+        brand.setSpacing(10)
         brand.addWidget(logo)
         brand.addWidget(label("AudioBridge", "brand"))
         nav.addLayout(brand)
@@ -196,16 +197,21 @@ class AudioBridgeGUI(QMainWindow):
                 lambda checked=False, page=index: self._set_page(page),
                 "nav",
             )
-            item.setIcon(QIcon(str(ASSET_DIR / "icons" / f"nav-{icon_name}.svg")))
+            icon = interface_icon(f"nav-{icon_name}")
+            active = interface_icon(f"nav-{icon_name}", "#b6f395")
+            item.setIcon(icon)
+            item.toggled.connect(
+                lambda checked, b=item, on=active, off=icon: b.setIcon(on if checked else off)
+            )
             item.setCheckable(True)
             item.setProperty("page", index)
-            item.setIconSize(QSize(18, 18))
+            item.setIconSize(QSize(20, 20))
             nav.addWidget(item)
             self.nav_buttons.append(item)
         nav.addStretch()
         help_button = button("Help && shortcuts", self._show_help, "nav")
         help_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-help.svg")))
-        help_button.setIconSize(QSize(18, 18))
+        help_button.setIconSize(QSize(20, 20))
         nav.addWidget(help_button)
         privacy = label("Local processing\nOriginal files preserved", "muted")
         privacy.setWordWrap(True)
@@ -260,18 +266,29 @@ class AudioBridgeGUI(QMainWindow):
         self.body.addWidget(center_host, 1)
         upload, box = card("upload")
         self.upload_row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        upload_mark = InterfaceMark(interface_icon("action-import", "#b6f395"), 24)
+        upload_mark.setObjectName("uploadMark")
+        upload_mark.setFixedSize(46, 46)
+        self.upload_row.setSpacing(16)
+        self.upload_mark = upload_mark
+        self.focus_icon = interface_icon("action-focus")
+        self.upload_row.addWidget(upload_mark)
         copy = QVBoxLayout()
+        copy.setSpacing(6)
+        copy.addStretch()
         copy.addWidget(label("Bring your audio in", "heading"))
         note = label("Drop audio or video files here, or browse to get started.", "muted")
         note.setWordWrap(True)
         copy.addWidget(note)
+        copy.addStretch()
         self.upload_row.addLayout(copy, 1)
         actions = QVBoxLayout()
         self.upload_files_button = button("Select files", self._upload_files, "primary")
-        self.upload_files_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-upload.svg")))
+        set_action_icon(self.upload_files_button, "action-upload")
+        self.upload_files_button.setMinimumWidth(154)
         actions.addWidget(self.upload_files_button)
         self.upload_folder_button = button("Select a folder", self._upload_folder, "quiet")
-        self.upload_folder_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-folder.svg")))
+        set_action_icon(self.upload_folder_button, "action-folder")
         actions.addWidget(self.upload_folder_button)
         self.upload_row.addLayout(actions)
         box.addLayout(self.upload_row)
@@ -287,8 +304,8 @@ class AudioBridgeGUI(QMainWindow):
         queue_actions = QHBoxLayout()
         self.remove_button = button("Remove selected", self._remove_file, "quiet")
         self.clear_button = button("Clear all", self._clear_files, "quiet")
-        self.remove_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-remove.svg")))
-        self.clear_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-clear.svg")))
+        set_action_icon(self.remove_button, "action-remove")
+        set_action_icon(self.clear_button, "action-clear")
         queue_actions.addWidget(self.remove_button)
         queue_actions.addWidget(self.clear_button)
         queue_actions.addStretch()
@@ -360,7 +377,7 @@ class AudioBridgeGUI(QMainWindow):
         self.output_summary.setWordWrap(True)
         self.footer_actions.addWidget(self.output_summary, 1)
         self.convert_button = button("Convert files", self._start_conversion, "primary")
-        self.convert_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-convert.svg")))
+        set_action_icon(self.convert_button, "action-convert")
         self.convert_button.setEnabled(False)
         self.footer_actions.addWidget(self.convert_button)
         layout.addLayout(self.footer_actions)
@@ -458,6 +475,8 @@ class AudioBridgeGUI(QMainWindow):
     def _apply_responsive(self):
         narrow = self.width() < 1100
         compact = self.width() < 650
+        self.upload_mark.setVisible(not compact)
+        self.editor.focus_spectrogram.setIcon(QIcon() if self.width() < 1250 else self.focus_icon)
         self.sidebar.setVisible(self.width() >= 950)
         self.page_picker.setVisible(self.width() < 950)
         self.body.setDirection(
@@ -513,11 +532,11 @@ class AudioBridgeGUI(QMainWindow):
         self.audit_scope.addItems(["Selected recording", "Entire queue"])
         controls.addWidget(self.audit_scope)
         self.audit_button = button("Run signal checks", self._audit, "primary")
-        self.audit_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "nav-checks.svg")))
+        set_action_icon(self.audit_button, "nav-checks")
         actions = QHBoxLayout()
         actions.addWidget(self.audit_button)
         self.audit_export = button("Export results CSV", self._export_audit)
-        self.audit_export.setIcon(QIcon(str(ASSET_DIR / "icons" / "action-export.svg")))
+        set_action_icon(self.audit_export, "action-export")
         self.audit_export.setEnabled(False)
         actions.addWidget(self.audit_export)
         actions.addStretch()
@@ -551,7 +570,7 @@ class AudioBridgeGUI(QMainWindow):
         self.ipa_alignment_button = button(
             "  Open ELAN file and add IPA tier…", self._open_ipa_alignment, "primary"
         )
-        self.ipa_alignment_button.setIcon(QIcon(str(ASSET_DIR / "icons" / "nav-ipa.svg")))
+        set_action_icon(self.ipa_alignment_button, "nav-ipa")
         action_row = QHBoxLayout()
         action_row.addWidget(self.ipa_alignment_button)
         action_row.addStretch()

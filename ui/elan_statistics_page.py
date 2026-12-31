@@ -19,7 +19,9 @@ from PySide6.QtWidgets import (
 )
 
 from converter.eaf_statistics import CATEGORIES, scan_folder, summarize
+from converter.tier_names import ALIASES, normalized
 
+from .resources import set_action_icon
 from .widgets import card, label
 
 
@@ -31,7 +33,11 @@ def duration(ms):
 
 
 def suggested_category(name):
-    lower = name.casefold()
+    lower = normalized(name)
+    if lower in ALIASES[0]:
+        return "Orthographic"
+    if lower in ALIASES[2]:
+        return "Nonstandard Devanagari"
     if any(
         term in lower
         for term in ("nonstandard", "non-standard", "non standard", "nonstandard devanagari")
@@ -79,6 +85,7 @@ class ELANStatisticsPage(QWidget):
         self.folder.setPlaceholderText("Folder containing ELAN .eaf files")
         folder_row.addWidget(self.folder, 1)
         browse = QPushButton("Browse…")
+        set_action_icon(browse, "action-folder")
         browse.clicked.connect(self._browse)
         folder_row.addWidget(browse)
         source_layout.addLayout(folder_row)
@@ -87,6 +94,7 @@ class ELANStatisticsPage(QWidget):
         source_layout.addWidget(self.recursive)
         self.scan = QPushButton("Scan ELAN folder")
         self.scan.setObjectName("primary")
+        set_action_icon(self.scan, "action-folder")
         self.scan.clicked.connect(self._scan)
         scan_row = QHBoxLayout()
         scan_row.addWidget(self.scan)
@@ -113,6 +121,7 @@ class ELANStatisticsPage(QWidget):
         self.calculate.setEnabled(False)
         self.calculate.clicked.connect(self._calculate)
         self.calculate.setObjectName("primary")
+        set_action_icon(self.calculate, "nav-stats")
         calculate_row = QHBoxLayout()
         calculate_row.addWidget(self.calculate)
         calculate_row.addStretch()
@@ -137,6 +146,7 @@ class ELANStatisticsPage(QWidget):
         self.details.setMinimumHeight(170)
         results_layout.addWidget(self.details, 1)
         self.export = QPushButton("Export detailed CSV…")
+        set_action_icon(self.export, "action-export")
         self.export.setEnabled(False)
         self.export.clicked.connect(self._export)
         export_row = QHBoxLayout()

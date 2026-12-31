@@ -8,8 +8,8 @@ from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
-    QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -32,8 +32,7 @@ from converter.devanagari_ipa import (
 
 
 class IPAReviewPanel(QWidget):
-    completed = Signal(object)
-    cancelled = Signal()
+    completed = Signal()
 
     def __init__(self, blocks, parent=None, intervals=None):
         super().__init__(parent)
@@ -48,7 +47,6 @@ class IPAReviewPanel(QWidget):
         self.player.errorOccurred.connect(lambda error, message: self.message.setText(message))
         self.parts = [tokenize(block) for block in blocks]
         self.rows = []
-        self.output_blocks = None
         self.store = PronunciationStore()
         outer = QVBoxLayout(self)
         self.stack = QStackedWidget()
@@ -57,7 +55,9 @@ class IPAReviewPanel(QWidget):
         self.stack.addWidget(body)
         layout = QVBoxLayout(body)
         layout.addWidget(
-            QLabel("Choose a pronunciation profile. Review each prediction against the recording.")
+            QLabel(
+                "Double-click Update IPA to correct a word. Clear the correction to use the original prediction."
+            )
         )
         self.profile = QComboBox()
         self.profile.addItems(self.store.profiles())
@@ -75,65 +75,49 @@ class IPAReviewPanel(QWidget):
         self.profile_create.clicked.connect(self._create_profile)
         self.profile_create.hide()
         layout.addWidget(self.profile_create)
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(
-            [
-                "Block",
-                "Source",
-                "Enter / review IPA",
-                "Status",
-                "Reviewed",
-                "Reason",
-                "Suggested IPA",
-            ]
+            ["No.", "Block", "Devanagari", "Generated IPA", "Update IPA"]
         )
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(1, 180)
-        self.table.setColumnWidth(2, 240)
-        self.table.setColumnWidth(3, 115)
-        self.table.setColumnWidth(5, 260)
-        self.table.setColumnWidth(6, 180)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for col in (0, 1):
+            self.table.horizontalHeader().setSectionResizeMode(
+                col, QHeaderView.ResizeMode.ResizeToContents
+            )
+        self.table.verticalHeader().hide()
         layout.addWidget(self.table, 1)
-        self.message = QLabel(
-            "For flagged items, enter the correct IPA in the editable column. Suggestions are for reference. Check Reviewed after verification."
-        )
+        self.message = QLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
-        actions = QGridLayout()
+        actions = QHBoxLayout()
         self.dictionary_button = QPushButton("Edit dictionary…")
         self.dictionary_button.clicked.connect(self._edit_dictionary)
-        actions.addWidget(self.dictionary_button, 0, 0)
         if intervals:
             self.listen_button = QPushButton("Listen to block…")
             self.listen_button.clicked.connect(self._listen)
-            actions.addWidget(self.listen_button, 0, 1)
-        self.save_word = QPushButton("Save selected pronunciation to dictionary")
+            actions.addWidget(self.listen_button)
+        self.save_word = QPushButton("Save word")
         self.save_word.clicked.connect(self._save_word)
-        actions.addWidget(self.save_word, 0, 2)
-        self.accept_button = QPushButton("Use reviewed IPA")
-        self.accept_button.clicked.connect(self._finish)
-        self.accept_button.setObjectName("primary")
-        actions.addWidget(self.accept_button, 1, 2)
-        cancel = QPushButton("Cancel")
-        cancel.clicked.connect(self._cancel)
-        actions.addWidget(cancel, 1, 1)
-        layout.addLayout(actions)
         report = QPushButton("Export review report…")
         report.clicked.connect(self._export_report)
-        layout.addWidget(report)
+        more = QPushButton("More")
+        more.setCheckable(True)
+        actions.addWidget(more)
+        actions.addStretch()
+        self.accept_button = QPushButton("Done")
+        self.accept_button.clicked.connect(self._finish)
+        self.accept_button.setObjectName("primary")
+        actions.addWidget(self.accept_button)
+        layout.addLayout(actions)
+        advanced = QHBoxLayout()
+        for button in (self.dictionary_button, self.save_word, report):
+            advanced.addWidget(button)
+        layout.addLayout(advanced)
+        for widget in (self.profile, new_profile, self.dictionary_button, self.save_word, report):
+            widget.hide()
+            more.toggled.connect(widget.setVisible)
         self.profile.currentIndexChanged.connect(self._populate)
         self._populate()
-        self.table.cellChanged.connect(self._edited)
-
-    def _edited(self, row, column):
-        if column != 2:
-            return
-        self.table.blockSignals(True)
-        try:
-            self.table.item(row, 3).setText("Needs review")
-            self.table.item(row, 4).setCheckState(Qt.CheckState.Unchecked)
-        finally:
-            self.table.blockSignals(False)
 
     def _populate(self):
         self.rows = []
@@ -148,24 +132,27 @@ class IPAReviewPanel(QWidget):
                 row = len(self.rows)
                 self.rows.append((block_index, part_index, word))
                 self.table.insertRow(row)
-                suggestion = ipa if status == "Needs review" else ""
-                editable = "" if status == "Needs review" else ipa
-                for col, value in enumerate(
-                    (str(block_index + 1), word, editable, status, "", reason, suggestion)
-                ):
-                    item = QTableWidgetItem(value)
-                    if col != 2:
-                        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                    if col == 3:
-                        item.setToolTip(reason)
-                    if col == 4:
-                        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                        item.setCheckState(
-                            Qt.CheckState.Checked
-                            if status == "Verified"
-                            else Qt.CheckState.Unchecked
-                        )
+                for col, text in enumerate((str(row + 1), str(block_index + 1), word, ipa)):
+                    item = QTableWidgetItem(text)
+                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     self.table.setItem(row, col, item)
+                value = QTableWidgetItem("")
+                value.setData(
+                    Qt.ItemDataRole.UserRole,
+                    (status, reason, ipa if status == "Needs review" else ""),
+                )
+                if status == "Needs review":
+                    self.table.item(row, 2).setText(f"{word}  *")
+                    value.setToolTip(reason)
+                self.table.setItem(row, 4, value)
+        self.message.setText(
+            "* Enter or confirm the pronunciation in Update IPA before export."
+            if any(
+                self.table.item(i, 4).data(Qt.ItemDataRole.UserRole)[0] == "Needs review"
+                for i in range(len(self.rows))
+            )
+            else ""
+        )
         self.table.blockSignals(False)
 
     def _new_profile(self):
@@ -275,9 +262,8 @@ class IPAReviewPanel(QWidget):
         self.player.stop()
         self.player.setSource(QUrl())
 
-    def _cancel(self):
-        self.stop_playback()
-        self.cancelled.emit()
+    def _pronunciation(self, row):
+        return self.table.item(row, 4).text().strip() or self.table.item(row, 3).text()
 
     def _export_report(self):
         path, _ = QFileDialog.getSaveFileName(
@@ -287,16 +273,17 @@ class IPAReviewPanel(QWidget):
             return
         rows = []
         for row, (block, _, word) in enumerate(self.rows):
+            cell = self.table.item(row, 4)
+            status, reason, suggestion = cell.data(Qt.ItemDataRole.UserRole)
             rows.append(
-                {
-                    "block": block + 1,
-                    "source": word,
-                    "ipa": self.table.item(row, 2).text(),
-                    "status": self.table.item(row, 3).text(),
-                    "reviewed": self.table.item(row, 4).checkState() == Qt.CheckState.Checked,
-                    "reason": self.table.item(row, 5).text(),
-                    "suggestion": self.table.item(row, 6).text(),
-                }
+                dict(
+                    block=block + 1,
+                    source=word,
+                    ipa=self._pronunciation(row),
+                    initial_status=status,
+                    reason=reason,
+                    suggestion=suggestion,
+                )
             )
         try:
             Path(path).write_text(
@@ -315,7 +302,7 @@ class IPAReviewPanel(QWidget):
         if row < 0:
             self.message.setText("Select a word first.")
             return
-        ipa = self.table.item(row, 2).text()
+        ipa = self._pronunciation(row)
         if not is_word(self.rows[row][2]):
             self.message.setText(
                 "Only Devanagari words can be saved to the pronunciation dictionary."
@@ -326,25 +313,29 @@ class IPAReviewPanel(QWidget):
         except (ValueError, OSError) as exc:
             self.message.setText(str(exc))
             return
-        self.table.item(row, 3).setText("Verified")
-        self.table.item(row, 4).setCheckState(Qt.CheckState.Checked)
         self.message.setText("Saved this pronunciation to the local dictionary.")
 
-    def _finish(self):
+    def draft_parts(self):
+        gaps = {}
         blocks = [list(parts) for parts in self.parts]
-        for row, (block, part, _) in enumerate(self.rows):
-            ipa = self.table.item(row, 2).text().strip()
-            reviewed = self.table.item(row, 4).checkState() == Qt.CheckState.Checked
-            if not ipa or "�" in ipa or not reviewed:
-                self.message.setText(
-                    f"Enter the correct IPA and confirm row {row + 1} before continuing."
-                )
-                self.table.selectRow(row)
-                return
+        missing = 0
+        for row, (block, part, word) in enumerate(self.rows):
+            update = self.table.item(row, 4)
+            ipa = self._pronunciation(row)
+            flagged = update.data(Qt.ItemDataRole.UserRole)[0] == "Needs review"
+            if not ipa or "�" in ipa:
+                missing += 1
+                ipa = "…"
+                gaps[block, part] = (row + 1, word)
+            elif flagged and not update.text().strip():
+                missing += 1
             blocks[block][part] = ipa
-        if not self.rows:
-            self.message.setText("No Devanagari words found.")
-            return
-        self.output_blocks = ["".join(parts) for parts in blocks]
+        return blocks, missing, gaps
+
+    def draft(self):
+        blocks, missing, _ = self.draft_parts()
+        return ["".join(parts) for parts in blocks], missing
+
+    def _finish(self):
         self.stop_playback()
-        self.completed.emit(self.output_blocks)
+        self.completed.emit()

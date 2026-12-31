@@ -5,8 +5,11 @@ import unittest
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from converter.devanagari_ipa import predict_word
 from converter.eaf_alignment import (
     add_reference_tier,
+    align_ipa_to_blocks,
+    existing_tier_text,
     read_timed_tiers,
     save_eaf,
     split_ipa_by_reference,
@@ -36,13 +39,99 @@ class EAFAlignmentTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_distribution_keeps_every_token_and_uses_source_weights(self):
+    def test_distribution_keeps_every_token(self):
         _, _, tiers = read_timed_tiers(self.path)
         source = tiers[0]["annotations"]
         blocks = split_ipa_by_reference("nəməs.teː aːp kɛːsɛː hɛ̃ː", source)
         self.assertEqual(len(blocks), 2)
         self.assertEqual(" ".join(blocks).split(), "nəməs.teː aːp kɛːsɛː hɛ̃ː".split())
         self.assertEqual(blocks[0], "nəməs.teː")
+
+    def test_extra_ipa_word_does_not_shift_later_blocks(self):
+        source = [{"text": text} for text in ("पानी घर नाम", "भारत भाषा दिन", "रात किताब कमल")]
+        expected = [
+            " ".join(predict_word(word)[0] for word in row["text"].split()) for row in source
+        ]
+        ipa = expected[0] + " əɡztraː " + " ".join(expected[1:])
+        blocks, review = align_ipa_to_blocks(ipa, source)
+        self.assertEqual(blocks, [expected[0] + " əɡztraː", *expected[1:]])
+        self.assertTrue({0, 1}.issubset(review))
+
+    def test_dialect_boundary_repair_from_misplaced_tier_text(self):
+        # Illustrative transcription of the boundary pattern shown in the report.
+        source = [
+            {"text": "पिछे"},
+            {"text": "तैट्ठां फिरि आई ओऊं गाठे"},
+            {"text": "ज़ह निचला थड़ा जैस जो स्कूल ऐ"},
+        ]
+        misplaced = [
+            "pɪtʃʰeː taːiʈʈʰãː",
+            "pʰiri aːiː oːũː ɡaːʈʰeː zəɦə",
+            "nitʃəlaː t̪ʰəɾaː zɛːsə dʒoː skuːl ɛː",
+        ]
+        blocks, _ = align_ipa_to_blocks(" ".join(misplaced), source)
+        self.assertEqual(blocks[0], "pɪtʃʰeː")
+        self.assertEqual(blocks[1], "taːiʈʈʰãː pʰiri aːiː oːũː ɡaːʈʰeː")
+        self.assertTrue(blocks[2].startswith("zəɦə nitʃəlaː"))
+
+    def test_read_existing_symbolic_ipa_tier_for_repair(self):
+        tree, root, tiers = read_timed_tiers(self.path)
+        add_reference_tier(tree, root, tiers[0], ["nəməs.teː aːp", "kɛːsɛː hɛ̃ː"])
+        output = self.path.with_name("misplaced.eaf")
+        save_eaf(tree, output)
+        self.assertEqual(existing_tier_text(output, "IPA"), "nəməs.teː aːp kɛːsɛː hɛ̃ː")
+        with self.assertRaises(ValueError):
+            existing_tier_text(output, "missing")
+
+    def test_ascii_length_marks_and_dialect_boundary(self):
+        source = [{"text": "तैट्ठां फिरि आई ओऊं गाठे"}, {"text": "ज़ह निचला"}]
+        blocks, _ = align_ipa_to_blocks("ta:itʰã: pʰiri a:i: o:ũ: ga:tʰe: zəɦə nitʃəla:", source)
+        self.assertEqual(blocks[0], "ta:itʰã: pʰiri a:i: o:ũ: ga:tʰe:")
+        self.assertEqual(blocks[1], "zəɦə nitʃəla:")
+
+    def test_long_transcript_keeps_local_boundaries(self):
+        vocabulary = ("पानी", "घर", "नाम", "भारत", "भाषा", "दिन", "रात", "किताब", "कमल")
+        source = [
+            {"text": " ".join(vocabulary[(i + j * 2) % len(vocabulary)] for j in range(3))}
+            for i in range(3400)
+        ]
+        expected = [
+            " ".join(predict_word(word)[0] for word in row["text"].split()) for row in source
+        ]
+        parts = [text.split() for text in expected]
+        for index in range(10, len(parts), 37):
+            parts[index].insert(1, "əɡztraː")
+        blocks, review = align_ipa_to_blocks(" ".join(" ".join(p) for p in parts), source)
+        self.assertEqual(
+            [" ".join(w for w in block.split() if w != "əɡztraː") for block in blocks], expected
+        )
+        self.assertTrue(review)
+
+    def test_explicit_lines_are_exact_and_count_checked(self):
+        source = [{"text": "पानी"}, {"text": "घर"}, {"text": "नाम"}]
+        blocks, review = align_ipa_to_blocks("paːniː\nɡʱəɾ\n", source, "lines")
+        self.assertEqual(blocks, ["paːniː", "ɡʱəɾ", ""])
+        self.assertFalse(review)
+        with self.assertRaisesRegex(ValueError, "Expected 3 lines"):
+            align_ipa_to_blocks("paːniː", source, "lines")
+
+    def test_review_is_invalidated_when_input_changes(self):
+        from PySide6.QtWidgets import QApplication
+
+        from ui.ipa_alignment_dialog import IPAAlignmentDialog
+
+        app = QApplication.instance() or QApplication([])
+        panel = IPAAlignmentDialog(self.path)
+        panel.method.setCurrentIndex(1)
+        panel.ipa_input.setPlainText("nəməs.teː\naːp kɛːsɛː hɛ̃ː")
+        panel._preview()
+        self.assertTrue(panel.save_button.isEnabled())
+        self.assertEqual(panel.table.item(1, 2).text(), "aːp kɛːsɛː hɛ̃ː")
+        panel.ipa_input.setPlainText("changed")
+        self.assertFalse(panel.save_button.isEnabled())
+        self.assertEqual(panel.table.rowCount(), 0)
+        panel.deleteLater()
+        app.processEvents()
 
     def test_reference_tier_preserves_source_timing_and_has_parent_links(self):
         tree, root, tiers = read_timed_tiers(self.path)

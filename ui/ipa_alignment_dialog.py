@@ -2,12 +2,14 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -20,11 +22,13 @@ from PySide6.QtWidgets import (
 
 from converter.eaf_alignment import (
     add_reference_tier,
+    align_ipa_to_blocks,
+    existing_tier_text,
     join_source_annotations,
     read_timed_tiers,
     save_eaf,
-    split_ipa_by_reference,
 )
+from converter.tier_names import source_index
 
 
 class IPAAlignmentDialog(QWidget):
@@ -45,6 +49,7 @@ class IPAAlignmentDialog(QWidget):
         self.source_tier.addItems(
             [f"{tier['id']} · {len(tier['annotations'])} blocks" for tier in self.tiers]
         )
+        self.source_tier.setCurrentIndex(source_index(self.tiers))
         self.source_tier.currentIndexChanged.connect(self._tier_changed)
         source_row = QHBoxLayout()
         source_row.addWidget(self.source_tier, 1)
@@ -57,13 +62,23 @@ class IPAAlignmentDialog(QWidget):
         layout.addLayout(source_row)
         layout.addWidget(
             QLabel(
-                "Paste the complete IPA transcription. AudioBridge distributes its words across the timed blocks using each source block’s word count; review every row before saving."
+                "Paste the complete IPA transcription. Automatic matching uses approximate Hindi sounds. Review every proposed boundary, especially for dialect speech."
             )
         )
         self.ipa_input = QTextEdit()
         self.ipa_input.setPlaceholderText("Paste the full IPA transcription here…")
         self.ipa_input.setMaximumHeight(110)
         layout.addWidget(self.ipa_input)
+        self.load_existing = QPushButton("Load text from an existing IPA tier…")
+        self.load_existing.clicked.connect(self._load_existing_ipa)
+        layout.addWidget(self.load_existing)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("Boundary method"))
+        self.method = QComboBox()
+        self.method.addItem("Automatic · phonetic matching", "automatic")
+        self.method.addItem("Exact · one IPA line per source block", "lines")
+        mode_row.addWidget(self.method, 1)
+        layout.addLayout(mode_row)
         controls = QHBoxLayout()
         self.preview_button = QPushButton("Distribute IPA into blocks")
         self.preview_button.clicked.connect(self._preview)
@@ -110,6 +125,8 @@ class IPAAlignmentDialog(QWidget):
         close.clicked.connect(self.closed.emit)
         actions.addWidget(close)
         layout.addLayout(actions)
+        self.ipa_input.textChanged.connect(self._invalidate)
+        self.method.currentIndexChanged.connect(self._invalidate)
 
     def _selected_tier(self):
         return self.tiers[self.source_tier.currentIndex()]
@@ -118,6 +135,11 @@ class IPAAlignmentDialog(QWidget):
         self.table.setRowCount(0)
         self.save_button.setEnabled(False)
         self.status.setText("Tier changed. Distribute IPA again to review blocks for this tier.")
+
+    def _invalidate(self):
+        self.table.setRowCount(0)
+        self.save_button.setEnabled(False)
+        self.status.setText("Distribute IPA to review the current transcription.")
 
     def _copy_source_text(self):
         annotations = self._selected_tier()["annotations"]
@@ -130,27 +152,62 @@ class IPAAlignmentDialog(QWidget):
             f"Copied all text from {len(annotations)} timed source blocks to the clipboard."
         )
 
+    def _load_existing_ipa(self):
+        from converter.spt import read_tiers
+
+        try:
+            tiers = read_tiers(self.source_path)
+            names = [
+                name
+                for name, items in tiers.items()
+                if items and name != self._selected_tier()["id"]
+            ]
+            if not names:
+                self.status.setText("No other populated tiers were found.")
+                return
+            name, accepted = QInputDialog.getItem(
+                self, "Choose existing IPA tier", "Tier", names, 0, False
+            )
+            if not accepted:
+                return
+            text = existing_tier_text(self.source_path, name)
+        except (OSError, ValueError, SyntaxError) as exc:
+            self.status.setText(f"Could not read the tier: {exc}")
+            return
+        self.ipa_input.setPlainText(text)
+        self.status.setText(
+            f"Loaded {name} in time order. Distribute and review before saving a new tier."
+        )
+
     def _preview(self):
         try:
             source = self._selected_tier()["annotations"]
-            blocks = split_ipa_by_reference(self.ipa_input.toPlainText(), source)
+            blocks, review = align_ipa_to_blocks(
+                self.ipa_input.toPlainText(), source, self.method.currentData()
+            )
         except (ValueError, IndexError) as exc:
             self.status.setText(str(exc))
             return
         self.table.setRowCount(len(source))
         for row, (annotation, block) in enumerate(zip(source, blocks)):
-            self.table.setItem(
-                row,
-                0,
-                QTableWidgetItem(
-                    f"{annotation['start'] / 1000:.3f}–{annotation['end'] / 1000:.3f}"
-                ),
+            time = QTableWidgetItem(
+                f"{annotation['start'] / 1000:.3f}–{annotation['end'] / 1000:.3f}"
             )
-            self.table.setItem(row, 1, QTableWidgetItem(annotation["text"].strip()))
-            self.table.setItem(row, 2, QTableWidgetItem(block))
+            source_item = QTableWidgetItem(annotation["text"].strip())
+            for column, item in ((0, time), (1, source_item)):
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.table.setItem(row, column, item)
+            item = QTableWidgetItem(block)
+            if row in review:
+                item.setBackground(QColor("#75551f"))
+                item.setForeground(QColor("#ffffff"))
+                item.setToolTip("Uncertain match or insertion/deletion. Check this boundary.")
+            self.table.setItem(row, 2, item)
         ipa_words = len(self.ipa_input.toPlainText().split())
         source_words = sum(max(1, len(item["text"].split())) for item in source)
-        note = "Review and edit the IPA column. Saving creates a new child tier; source timing remains linked to each Devanagari annotation."
+        note = "Review and edit the IPA column. Saving links each block to its source annotation."
+        if review:
+            note += f" {len(review)} highlighted blocks need extra review."
         if ipa_words != source_words:
             note += f" Word counts differ (IPA {ipa_words}; source {source_words}), so some proposed boundaries may need adjustment."
         self.status.setText(note)

@@ -1,6 +1,6 @@
 """Small shared widgets for the desktop workspace."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -14,6 +14,25 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+
+class InterfaceMark(QLabel):
+    """Request fresh pixels when the window moves between displays."""
+
+    def __init__(self, icon, size):
+        super().__init__()
+        self.icon = icon
+        self.size_hint = QSize(size, size)
+        self.ratio = None
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setFixedSize(self.size_hint)
+
+    def paintEvent(self, event):
+        ratio = self.devicePixelRatioF()
+        if self.ratio != ratio:
+            self.ratio = ratio
+            self.setPixmap(self.icon.pixmap(self.size_hint, ratio))
+        super().paintEvent(event)
 
 
 def label(text, name=None):

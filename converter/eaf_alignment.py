@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -52,26 +54,154 @@ def read_timed_tiers(path):
                 }
             )
         if annotations:
+            annotations.sort(key=lambda item: (item["start"], item["end"]))
             tiers.append({"id": tier.get("TIER_ID", ""), "annotations": annotations})
     return tree, root, tiers
 
 
-def split_ipa_by_reference(ipa_text, annotations):
-    """Allocate IPA tokens proportionally to source-block word counts."""
-    tokens = re.findall(r"\S+", ipa_text)
-    if not tokens:
+def _sound_key(text):
+    # Ignore common IPA notation differences when comparing broad pronunciations.
+    text = unicodedata.normalize("NFD", text.casefold())
+    text = "".join(c for c in text if not unicodedata.combining(c) and c not in "ːˑ:ʰʱ.ˈˌ/[]|‖ ")
+    return text.translate(
+        str.maketrans({"g": "ɡ", "ɾ": "r", "ʋ": "v", "ɪ": "i", "ʊ": "u", "ɑ": "a"})
+    )
+
+
+@lru_cache(maxsize=100000)
+def _distance(left, right):
+    if left == right:
+        return 0.0
+    if not left or not right:
+        return 1.0
+    previous = list(range(len(right) + 1))
+    for i, a in enumerate(left, 1):
+        current = [i]
+        for j, b in enumerate(right, 1):
+            current.append(min(current[-1] + 1, previous[j] + 1, previous[j - 1] + (a != b)))
+        previous = current
+    return previous[-1] / max(len(left), len(right))
+
+
+def align_ipa_to_blocks(ipa_text, annotations, mode="automatic"):
+    """Suggest block boundaries using phonetic sequence alignment, or explicit lines.
+
+    Return blocks and indices needing review. No source audio is analyzed.
+    """
+    from .devanagari_ipa import WORD, predict_word
+
+    if not annotations:
+        raise ValueError("Select a source tier with timed annotations.")
+    if not ipa_text.strip():
         raise ValueError("Paste the complete IPA transcription first.")
-    weights = [max(1, len(re.findall(r"\S+", item["text"]))) for item in annotations]
-    total = sum(weights)
-    result, consumed, cumulative = [], 0, 0
-    for weight in weights:
-        cumulative += weight
-        boundary = round(cumulative / total * len(tokens))
-        result.append(" ".join(tokens[consumed:boundary]))
-        consumed = boundary
-    if consumed < len(tokens):
-        result[-1] = (result[-1] + " " + " ".join(tokens[consumed:])).strip()
-    return result
+    if mode == "lines":
+        lines = ipa_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        if len(lines) == len(annotations) + 1 and lines[-1] == "":
+            lines.pop()
+        if len(lines) != len(annotations):
+            raise ValueError(
+                f"Expected {len(annotations)} lines, received {len(lines)}. Use one line per source block."
+            )
+        return [line.strip() for line in lines], set()
+    if mode != "automatic":
+        raise ValueError("Unknown alignment mode.")
+
+    # Standalone prosodic marks belong to the preceding IPA token.
+    tokens = []
+    for token in re.findall(r"\S+", ipa_text):
+        if token in ("|", "‖") and tokens:
+            tokens[-1] += " " + token
+        else:
+            tokens.append(token)
+    words, owners = [], []
+    for index, item in enumerate(annotations):
+        for token in item["text"].split():
+            token = token.strip("।॥.,!?;:…“”‘’\"'()")
+            if not token:
+                continue
+            match = WORD.fullmatch(token)
+            predicted = predict_word(token)[0] if match else token
+            words.append(_sound_key(predicted))
+            owners.append(index)
+    if not words or not tokens:
+        raise ValueError("The source and IPA must contain words.")
+    target = [_sound_key(token) for token in tokens]
+    n, m = len(words), len(target)
+    # A narrow band around the expected position keeps long recordings practical.
+    # Store only one byte per traceback cell and two rows of scores.
+    band = 48
+    traces = []
+    previous = {}
+    for i in range(n + 1):
+        center = round(i * m / n)
+        low, high = max(0, center - band), min(m, center + band)
+        row, trace = {}, bytearray(high - low + 1)
+        for j in range(low, high + 1):
+            if i == 0 and j == 0:
+                row[j] = 0.0
+                continue
+            choices = []
+            if i and j and j - 1 in previous:
+                distance = _distance(words[i - 1], target[j - 1])
+                choices.append((previous[j - 1] + 1.45 * distance, 1))
+            if i and j in previous:
+                choices.append((previous[j] + 0.85, 2))
+            if j and j - 1 in row:
+                choices.append((row[j - 1] + 0.85, 3))
+            if choices:
+                score, operation = min(choices)
+                row[j], trace[j - low] = score, operation
+        traces.append((low, trace))
+        previous = row
+    if m not in previous:
+        raise ValueError("Could not align this transcription. Use one line per source block.")
+
+    assigned = [[] for _ in annotations]
+    review = set()
+    i, j = n, m
+    while i or j:
+        low, trace = traces[i]
+        operation = trace[j - low] if 0 <= j - low < len(trace) else 0
+        if operation == 1:
+            owner = owners[i - 1]
+            assigned[owner].append(tokens[j - 1])
+            if _distance(words[i - 1], target[j - 1]) > 0.35:
+                review.add(owner)
+            i, j = i - 1, j - 1
+        elif operation == 2:
+            review.add(owners[i - 1])
+            i -= 1
+        elif operation == 3:
+            owner = owners[i - 1] if i else owners[0]
+            assigned[owner].append(tokens[j - 1])
+            review.add(owner)
+            if i < n:
+                review.add(owners[i])
+            j -= 1
+        else:
+            raise ValueError("Alignment exceeded the search range. Use one line per source block.")
+    blocks = [" ".join(reversed(items)) for items in assigned]
+    review.update(index for index, block in enumerate(blocks) if not block)
+    return blocks, review
+
+
+def split_ipa_by_reference(ipa_text, annotations):
+    """Return the automatic proposal. Call align_ipa_to_blocks for review flags."""
+    return align_ipa_to_blocks(ipa_text, annotations)[0]
+
+
+def existing_tier_text(path, tier_name):
+    """Read an existing tier, including symbolic associations, in time order."""
+    from .spt import read_tiers
+
+    tiers = read_tiers(path)
+    if tier_name not in tiers:
+        raise ValueError("The selected tier was not found.")
+    items = sorted(
+        tiers[tier_name],
+        key=lambda item: (item["start"] is None, item["start"] or 0, item["end"] or 0),
+    )
+    return " ".join(item["text"] for item in items)
 
 
 def join_source_annotations(annotations):

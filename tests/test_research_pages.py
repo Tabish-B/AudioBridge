@@ -12,7 +12,6 @@ if sys.platform == "darwin":
 else:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from converter.devanagari_ipa import PronunciationStore
@@ -42,17 +41,19 @@ class ResearchPagesTests(unittest.TestCase):
             source = root / "source.eaf"
             source.write_text(EAF, encoding="utf-8")
             page = IPATrialPage()
-            with patch(
-                "ui.ipa_trial_page.QFileDialog.getOpenFileName", return_value=(str(source), "")
+            with (
+                patch(
+                    "ui.ipa_trial_page.QFileDialog.getOpenFileName", return_value=(str(source), "")
+                ),
+                patch(
+                    "ui.ipa_converter_dialog.PronunciationStore",
+                    return_value=PronunciationStore(root / "dictionary.json"),
+                ),
             ):
                 page._load()
-            with patch(
-                "ui.ipa_converter_dialog.PronunciationStore",
-                return_value=PronunciationStore(root / "dictionary.json"),
-            ):
-                page._review()
+            self.assertFalse(page.result_card.isHidden())
+            page.edit.click()
             self.assertIs(page.stack.currentWidget(), page.review)
-            page.review.table.item(0, 4).setCheckState(Qt.CheckState.Checked)
             page.review._finish()
             self.assertEqual(page.blocks, ["paːniː"])
             output = root / "out.eaf"

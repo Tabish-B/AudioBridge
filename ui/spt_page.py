@@ -27,7 +27,9 @@ from converter.spt import (
     read_tiers,
     register_fonts,
 )
+from converter.tier_names import ALIASES, normalized
 
+from .resources import set_action_icon
 from .widgets import card, label
 
 
@@ -111,8 +113,10 @@ class SPTPage(QWidget):
         source_layout.addWidget(label("Select individual files or scan a folder.", "muted"))
         source_actions = QHBoxLayout()
         files = QPushButton("Select EAF files…")
+        set_action_icon(files, "nav-spt")
         files.clicked.connect(self._files)
         folder = QPushButton("Select folder…")
+        set_action_icon(folder, "action-folder")
         folder.clicked.connect(self._folder)
         source_actions.addWidget(files)
         source_actions.addWidget(folder)
@@ -168,6 +172,7 @@ class SPTPage(QWidget):
         credits_card, credits_layout = card()
         credits_layout.addWidget(label("Project credits", "heading"))
         self.edit_credits = QPushButton("Edit project details…")
+        set_action_icon(self.edit_credits, "action-edit")
         self.edit_credits.setCheckable(True)
         self.edit_credits.toggled.connect(self._toggle_credits)
         credit_actions = QHBoxLayout()
@@ -231,6 +236,7 @@ class SPTPage(QWidget):
         output.addWidget(self.ipa_marks)
         self.export_button = QPushButton("Export SPTs")
         self.export_button.setObjectName("primary")
+        set_action_icon(self.export_button, "action-export")
         self.export_button.clicked.connect(self._export)
         self.export_button.setEnabled(False)
         actions = QHBoxLayout()
@@ -302,16 +308,7 @@ class SPTPage(QWidget):
                 item.setToolTip(str(path) if col == 0 else status)
                 self.samples.setItem(row, col, item)
         names = sorted(names)
-        defaults = (
-            ("devanagari script", "orthographic", "orthography"),
-            ("ipa",),
-            (
-                "dialect specific",
-                "dialect script",
-                "nonstandard devanagari",
-                "non standard devanagari",
-            ),
-        )
+        defaults = ALIASES
         groups = suggested_tiers(names, read_participants(self.paths[0])) if self.paths else None
         labeled = False
         if self.paths:
@@ -341,7 +338,7 @@ class SPTPage(QWidget):
                         name
                         for candidate in candidates
                         for name in names
-                        if name.casefold() == candidate
+                        if normalized(name) == candidate
                     ),
                     None,
                 )

@@ -14,6 +14,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from converter.tier_names import resolve_names
+
 from .eaf_statistics import children
 
 _FONTS_REGISTERED = False
@@ -267,7 +269,7 @@ def split_labeled_tiers(tiers, selected):
 def document_sections(tiers, selections, sentence_marks=True, ipa_marks=False):
     """Return sections with one column for monologue or two for dialogue."""
     if isinstance(selections, dict):
-        selected = selections["labeled"]
+        selected = resolve_names(tiers, selections["labeled"])
         split, groups = split_labeled_tiers(tiers, selected)
         speakers = [
             transcription(data, group, sentence_marks, ipa_marks)
@@ -278,7 +280,7 @@ def document_sections(tiers, selections, sentence_marks=True, ipa_marks=False):
             for title, key in (("Standard Devanagari", "standard"), ("IPA", "ipa"))
         ]
     if isinstance(selections[0], str):
-        selections = [selections]
+        selections = [resolve_names(tiers, selections)]
     if len(selections) not in (1, 2):
         raise ValueError("Choose one speaker or two speakers.")
     used = [name for group in selections for name in group if name]

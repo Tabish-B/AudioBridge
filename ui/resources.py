@@ -4,7 +4,8 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtGui import QFont, QFontDatabase, QIcon, QPixmap
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 ASSET_DIR = ROOT / "assets"
@@ -31,6 +32,9 @@ def application_icon():
         if not icon_path.is_file():
             continue
         pixmap = QPixmap(str(icon_path))
+        # Keep small window thumbnails out of the macOS Dock icon.
+        if sys.platform == "darwin" and pixmap.width() < 128:
+            continue
         pixmap.setDevicePixelRatio(float(entry["scale"].removesuffix("x")))
         icon.addPixmap(pixmap)
     if icon.isNull():
@@ -38,3 +42,24 @@ def application_icon():
         if fallback_icon.is_file():
             icon = QIcon(str(fallback_icon))
     return icon
+
+
+def interface_icon(name, color=None):
+    source = QIcon(str(ASSET_DIR / "icons" / f"{name}.svg"))
+    if not color:
+        return source
+    tinted = QIcon()
+    for size in (16, 18, 20, 24, 32, 36, 40, 48, 60):
+        image = source.pixmap(size, size)
+        painter = QPainter(image)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        painter.fillRect(image.rect(), QColor(color))
+        painter.end()
+        tinted.addPixmap(image)
+    return tinted
+
+
+def set_action_icon(button, name):
+    color = "#183019" if button.objectName() == "primary" else None
+    button.setIcon(interface_icon(name, color))
+    button.setIconSize(QSize(18, 18))

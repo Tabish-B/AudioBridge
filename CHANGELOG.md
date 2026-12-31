@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.4.0
+
+- Align IPA to ELAN blocks using approximate pronunciation matching or one line per block. Review estimated boundaries against the recording, especially for dialect speech.
+- Load existing IPA tiers for realignment and flag uncertain matches.
+- Preview IPA alongside a collapsible source, inspect missing pronunciations on hover and edit words without losing the generated IPA.
+- Recognize common Devanagari, Orthographic and Dialect Script tier names across ELAN tools.
+- Refresh navigation and action icons and improve Retina rendering in the studio.
+
 ## 4.3.1
 
 - Increased the SPT university watermark to 16% and softened footer logos to 78% opacity.
