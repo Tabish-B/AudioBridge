@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.1
+
+- Increased the SPT university watermark to 16% and softened footer logos to 78% opacity.
+- Refined SPT header spacing and started IPA on a new page in DOCX and PDF.
+- Bolded project and researcher names in SPT credits.
+
 ## 4.3.0
 
 - Added batch SPT export to DOCX and PDF with monologue and dialogue layouts.
