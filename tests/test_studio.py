@@ -69,6 +69,53 @@ class StudioTests(unittest.TestCase):
             )
         )
 
+    def test_keyboard_shortcuts_and_editor_focus(self):
+        w = self.window
+        QApplication.setActiveWindow(w)
+        wait_for(w.isActiveWindow)
+        w.table.setFocus()
+        with (
+            patch("ui.studio.QFileDialog.getOpenFileNames", return_value=([], "")) as files,
+            patch("ui.studio.QFileDialog.getExistingDirectory", return_value="") as folder,
+            patch("ui.help_dialog.HelpDialog.exec") as help_dialog,
+        ):
+            QTest.keyClick(w.table, Qt.Key_O, Qt.ControlModifier)
+            QTest.keyClick(w.table, Qt.Key_O, Qt.ControlModifier | Qt.ShiftModifier)
+            QTest.keyClick(w.table, Qt.Key_F1)
+            files.assert_called_once()
+            folder.assert_called_once()
+            help_dialog.assert_called_once()
+        self.load()
+        w._set_page(2)
+        plot = w.editor.plot
+        region = w.editor.region_controls
+        region.start.setFocus()
+        QApplication.processEvents()
+        QTest.mouseClick(plot, Qt.LeftButton)
+        self.assertTrue(plot.hasFocus())
+        plot.position = 500
+        QTest.keyClick(plot, Qt.Key_I)
+        plot.position = 2000
+        QTest.keyClick(plot, Qt.Key_O)
+        self.assertEqual((region.start.value(), region.end.value()), (0.5, 2))
+        QTest.keyClick(plot, Qt.Key_Escape)
+        self.assertEqual((region.start.value(), region.end.value()), (0, 0))
+        with patch.object(w.player, "play") as play:
+            QTest.keyClick(plot, Qt.Key_Space)
+            play.assert_called_once()
+            w._set_page(4)
+            source = w.ipa_trial.source
+            source.setFocus()
+            QTest.keyClicks(source, "i o")
+            QTest.keyClick(source, Qt.Key_Backspace)
+            self.assertEqual(source.toPlainText(), "i ")
+            play.assert_called_once()
+        self.assertEqual(len(w.files), 1)
+        w._set_page(0)
+        w.table.setFocus()
+        QTest.keyClick(w.table, Qt.Key_Delete)
+        self.assertFalse(w.files)
+
     def test_ipa_alignment_has_its_own_page_after_signal_checks(self):
         w = self.window
         titles = [item.text() for item in w.nav_buttons]

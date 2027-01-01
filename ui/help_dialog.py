@@ -51,7 +51,7 @@ unsupported files; other queued files can still be converted. If an output folde
 is unavailable, select another folder and retry.
 
 Delete and Backspace remove a queued recording only while the queue has focus.
-Single-key shortcuts pause while typing in a text field.
+Single-key shortcuts pause while editing text or timestamps. Click the waveform to resume them. Select a file in the queue before pressing Delete or Backspace.
 """)
         layout.addWidget(text)
         close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)

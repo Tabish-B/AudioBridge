@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.4.1
+
+- Restore Command+O and Command+Shift+O for opening files and folders on macOS.
+- Return keyboard focus to the waveform when clicked after editing timestamps.
+- Prevent repeated shortcut actions when a key is held down and protect text entry during editing.
+
 ## 4.4.0
 
 - Align IPA to ELAN blocks using approximate pronunciation matching or one line per block. Review estimated boundaries against the recording, especially for dialect speech.

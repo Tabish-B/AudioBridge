@@ -17,6 +17,7 @@ from PySide6.QtCore import QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QApplication,
     QBoxLayout,
     QComboBox,
@@ -26,6 +27,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QProgressBar,
     QScrollArea,
     QStackedWidget,
@@ -121,12 +123,9 @@ class AudioBridgeGUI(QMainWindow):
             ("Space", self._toggle_play, False),
             ("Delete", self._remove_file_shortcut, False),
             ("Backspace", self._remove_file_shortcut, False),
-            ("Ctrl+O" if sys.platform != "darwin" else "Meta+O", self._upload_files, True),
-            (
-                "Ctrl+Shift+O" if sys.platform != "darwin" else "Meta+Shift+O",
-                self._upload_folder,
-                True,
-            ),
+            # Qt maps Ctrl to the Command key on macOS.
+            ("Ctrl+O", self._upload_files, True),
+            ("Ctrl+Shift+O", self._upload_folder, True),
             ("I", self._mark_selection_start, False),
             ("O", self._mark_selection_end, False),
             ("Escape", self._clear_selection, False),
@@ -134,6 +133,7 @@ class AudioBridgeGUI(QMainWindow):
         ]:
             shortcut = QShortcut(QKeySequence(keys), self)
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+            shortcut.setAutoRepeat(False)
             shortcut.activated.connect(callback)
             self.shortcuts.append(shortcut)
             if not edit_safe:
@@ -149,7 +149,10 @@ class AudioBridgeGUI(QMainWindow):
     def _focus_changed(self, old, current):
         editing = False
         while current is not None and current is not self:
-            if isinstance(current, (QLineEdit, QTextEdit)):
+            if (
+                isinstance(current, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox))
+                and not current.isReadOnly()
+            ):
                 editing = True
                 break
             current = current.parentWidget()
